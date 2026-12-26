@@ -46,6 +46,16 @@ object Typing {
     /** What has been typed of the current sentence. */
     fun sentence(before: String): String = before.substring(before.indexOfLast { it in ".!?\n" } + 1).trimStart()
 
+    /** The space a swiped word needs in front so it doesn't run into what is already there. */
+    fun gap(before: String): String {
+        val c = before.lastOrNull() ?: return ""
+        val opens = c in "([{\u201c\u2018'/@#-_" || (c == '"' && before.count { it == '"' } % 2 == 1)
+        return if (c.isWhitespace() || opens) "" else " "
+    }
+
+    /** A swiped word in the case the shift key asks for. */
+    fun cased(word: String, first: Boolean, all: Boolean) = if (all) word.uppercase() else if (first) word.replaceFirstChar { it.uppercase() } else word
+
     /** A second space straight after a word ends the sentence. */
     fun endsSentence(before: String) = before.length >= 2 && before.last() == ' ' && before[before.length - 2].isLetterOrDigit()
 

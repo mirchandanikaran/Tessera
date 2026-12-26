@@ -1,0 +1,8 @@
+<resources>
+    <!-- The shade on a page of its own: the app underneath shows until the sheet covers it. -->
+    <style name="Pull" parent="Tessera">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

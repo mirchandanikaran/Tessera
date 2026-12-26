@@ -107,7 +107,11 @@ class SettingsActivity : PageActivity() {
             if (mine) imm.showInputMethodPicker()
             else { say("Turn on Tessera keyboard here, then come back"); runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }
         }
-        text("Android warns that any added keyboard could collect what you type. This one doesn't keep or send any of it. Suggestions come from your phone's spell checker. Hold the space bar to switch keyboards.", 14f, skin.dim, 2, PLAIN)
+        if (mine) {
+            toggle("word flow", if (Prefs.flow) "slide from letter to letter without lifting; spaces are added for you" else "off; tap each letter", Prefs.flow) { Prefs.flow = !Prefs.flow; render() }
+            toggle("Hinglish words", if (Prefs.hinglish) "kya, nahi, theek and the rest, together with English" else "off; English only", Prefs.hinglish) { Prefs.hinglish = !Prefs.hinglish; render() }
+        }
+        text("Android warns that any added keyboard could collect what you type. This one doesn't keep or send any of it. Suggestions come from your phone's spell checker and word lists inside Tessera. Hold the space bar to switch keyboards.", 14f, skin.dim, 2, PLAIN)
 
         section("lock screen")
         toggle("Tessera lock screen", if (Prefs.lockScreen) "swipe up, then unlock with your fingerprint or PIN as usual" else "a Lumia-style cover on top of your phone's own lock", Prefs.lockScreen) {

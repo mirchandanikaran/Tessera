@@ -110,9 +110,13 @@ object Prefs {
     var aside: Boolean
         get() = sp.getBoolean("aside", false)
         set(v) = put { putBoolean("aside", v) }
+    /** The shade opens as a page of its own, with nothing floating over other apps. Some phones only put up with that. */
+    var shadePage: Boolean
+        get() = sp.getBoolean("shadePage", Taskbar.guarded)
+        set(v) = put { putBoolean("shadePage", v) }
     /** Tessera's notification shade in place of Android's, once the owner has allowed it. */
     var shade: Boolean
-        get() = sp.getBoolean("shade", true)
+        get() = sp.getBoolean("shade", !Taskbar.guarded)
         set(v) = put { putBoolean("shade", v) }
     var controls: List<Control>
         get() = Control.read(sp.getString("controls", null))
@@ -127,9 +131,18 @@ object Prefs {
         get() = sp.getInt("barColour", 0).coerceIn(Taskbar.COLOURS.indices)
         set(v) = put { putInt("barColour", v) }
 
+    /** Sliding from letter to letter types a word. */
+    var flow: Boolean
+        get() = sp.getBoolean("flow", true)
+        set(v) = put { putBoolean("flow", v) }
+    /** Hindi written in English letters, alongside English. On from the start on phones set to India. */
+    var hinglish: Boolean
+        get() = sp.getBoolean("hinglish", java.util.Locale.getDefault().country == "IN")
+        set(v) = put { putBoolean("hinglish", v) }
+
     // ---- backup ----
 
-    private val FLAGS = listOf("dark", "ownColors", "liveCalendar", "livePhotos", "photoFavourites", "lockScreen", "lockEvent", "buttons", "everywhere", "aside", "shade", "fahrenheit")
+    private val FLAGS = listOf("dark", "ownColors", "liveCalendar", "livePhotos", "photoFavourites", "lockScreen", "lockEvent", "buttons", "everywhere", "aside", "shade", "shadePage", "fahrenheit", "flow", "hinglish")
 
     /** Everything worth keeping. Widgets are left out: their ids mean nothing on another phone. */
     fun export(): String = JSONObject().put("tessera", 1).put("accent", accent).put("cols", cols).apply {

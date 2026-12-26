@@ -88,7 +88,9 @@ object Controls {
         }
     }.getOrDefault(false)
 
-    private fun ringer(c: Context) = c.getSystemService(AudioManager::class.java).ringerMode
+    /** During do not disturb Android tells apps the phone is silent, whatever the ringer is really set to. */
+    private fun ringer(c: Context) = if (on(c, Control.QUIET)) Settings.Global.getInt(c.contentResolver, Settings.Global.MODE_RINGER, AudioManager.RINGER_MODE_NORMAL)
+        else c.getSystemService(AudioManager::class.java).ringerMode
 
     fun label(c: Context, k: Control) = if (k == Control.RING) when (ringer(c)) { AudioManager.RINGER_MODE_VIBRATE -> "vibrate"; AudioManager.RINGER_MODE_SILENT -> "silent"; else -> "sound on" }
         else if (k == Control.ROTATE) (if (on(c, k)) "auto-rotate" else "rotation locked") else k.title
@@ -101,6 +103,8 @@ object Controls {
         else -> true
     }
 
+    private fun later(ms: Long, job: () -> Unit) { Handler(Looper.getMainLooper()).postDelayed(job, ms) }
+
     /** Does the job, or opens Android's own switch for it. True when the panel should get out of the way. */
     fun tap(s: KeyService, k: Control): Boolean {
         fun open(vararg actions: String) = actions.any { s.go(Intent(it)) }
@@ -111,9 +115,9 @@ object Controls {
             Control.FLIGHT -> open(Settings.ACTION_AIRPLANE_MODE_SETTINGS)
             Control.PLACE -> open(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
             Control.SAVER -> open(Settings.ACTION_BATTERY_SAVER_SETTINGS)
-            Control.HOTSPOT -> open("android.settings.TETHER_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)
-            Control.NFC -> open(Settings.ACTION_NFC_SETTINGS)
-            Control.SHOT -> Handler(Looper.getMainLooper()).postDelayed({ s.shot() }, 450)
+            Control.HOTSPOT -> open("com.android.settings.WIFI_TETHER_SETTINGS", "android.settings.TETHER_SETTINGS", Settings.ACTION_WIRELESS_SETTINGS)
+            Control.NFC -> open(Settings.Panel.ACTION_NFC, Settings.ACTION_NFC_SETTINGS)
+            Control.SHOT -> later(450) { s.shot() }
             Control.TORCH -> { lamp?.let { id -> runCatching { s.getSystemService(CameraManager::class.java).setTorchMode(id, !torch) } }; return false }
             Control.ROTATE -> {
                 if (!mayWrite(s)) return askWrite(s)
@@ -121,13 +125,27 @@ object Controls {
             }
             Control.QUIET -> {
                 val ears = NotifService.live ?: return open("android.settings.ZEN_MODE_SETTINGS")
-                ears.requestInterruptionFilter(if (on(s, k)) NotificationListenerService.INTERRUPTION_FILTER_ALL else NotificationListenerService.INTERRUPTION_FILTER_PRIORITY)
+                if (!on(s, k)) { ears.requestInterruptionFilter(NotificationListenerService.INTERRUPTION_FILTER_PRIORITY); return false }
+                ears.requestInterruptionFilter(NotificationListenerService.INTERRUPTION_FILTER_ALL)
+                // That ends only what Tessera began. Setting the ringer to what it already is ends it however it began.
+                later(250) {
+                    if (on(s, k)) {
+                        val bell = ringer(s)
+                        val done = bell != AudioManager.RINGER_MODE_SILENT && runCatching { s.getSystemService(AudioManager::class.java).ringerMode = bell }.isSuccess
+                        if (!done) { s.clear(); open("android.settings.ZEN_MODE_SETTINGS") }
+                    }
+                }
                 return false
             }
             // Silent is left to the volume keys: Android ties it to Do Not Disturb and asks for yet another permission.
             Control.RING -> {
                 val a = s.getSystemService(AudioManager::class.java)
-                if (runCatching { a.ringerMode = if (a.ringerMode == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }.isFailure) return open(Settings.ACTION_SOUND_SETTINGS)
+                val quiet = on(s, Control.QUIET)
+                if (quiet && NotifService.live == null) return open(Settings.ACTION_SOUND_SETTINGS)
+                val next = if (ringer(s) == AudioManager.RINGER_MODE_NORMAL) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL
+                if (runCatching { a.ringerMode = next }.isFailure) return open(Settings.ACTION_SOUND_SETTINGS)
+                // Android takes a change of ringer as the end of do not disturb, which nobody asked for.
+                if (quiet) later(300) { if (!on(s, Control.QUIET)) NotifService.live?.requestInterruptionFilter(NotificationListenerService.INTERRUPTION_FILTER_PRIORITY) }
                 return false
             }
         }
@@ -136,16 +154,14 @@ object Controls {
 
     // ---- brightness and volume ----
 
-    /** Android counts to 255; OnePlus and its relatives use a longer scale and say so in a property. */
-    @SuppressLint("PrivateApi")
-    private fun prop(name: String, usual: Int) = runCatching { (Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as String).toInt() }.getOrDefault(usual)
-    private val most by lazy { prop("sys.oplus.multibrightness", 255).coerceAtLeast(255) }
-    private val least by lazy { if (most > 255) prop("sys.oplus.multibrightness.min", 2).coerceAtLeast(1) else 4 }
+    /** What every app counts to. OnePlus counts to 4095 inside, but turns what apps read and write into this scale by itself. */
+    private const val MOST = 255
+    private const val LEAST = 4
 
     fun autoBright(c: Context) = sys(c, Settings.System.SCREEN_BRIGHTNESS_MODE) == 1
     fun autoBright(c: Context, on: Boolean) { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, if (on) 1 else 0) }
-    fun bright(c: Context) = share(sys(c, Settings.System.SCREEN_BRIGHTNESS), least, most)
-    fun bright(c: Context, f: Float) { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, level(f, least, most)) }
+    fun bright(c: Context) = share(sys(c, Settings.System.SCREEN_BRIGHTNESS), LEAST, MOST)
+    fun bright(c: Context, f: Float) { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS, level(f, LEAST, MOST)) }
 
     /** Eyes notice small changes in the dark far more than in the light, so the slider is curved to match. */
     fun level(f: Float, low: Int, high: Int) = (low + (high - low) * f.coerceIn(0f, 1f).pow(2.2f)).roundToInt()

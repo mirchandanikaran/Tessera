@@ -133,9 +133,12 @@ private class Sheet(ctx: Context, private val shade: Shade) : FrameLayout(ctx) {
     }
 }
 
-/** Notifications and controls, pulled down over any app. Lives in [KeyService], so only the full build can show it. */
-class Shade(private val s: KeyService, private val wm: WindowManager) {
-    private val ctx = ContextThemeWrapper(s, android.R.style.Theme_Material_NoActionBar)
+/**
+ * Notifications and controls, pulled down over any app. Needs [KeyService], so only the full build can show it.
+ * Either it has a window of its own above the other apps, or it fills [page].
+ */
+class Shade(private val s: KeyService, private val wm: WindowManager, private val page: PullActivity? = null) {
+    private val ctx = ContextThemeWrapper(page ?: s, android.R.style.Theme_Material_NoActionBar)
     private val dp = s.resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).roundToInt()
     private val main = Handler(Looper.getMainLooper())
@@ -158,7 +161,8 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
     private var reply: EditText? = null
     val showing get() = root != null
     private var behind = false
-    private val hush = Runnable { if (root != null) s.hush() }
+    /** Not needed while the page has the focus, because Android's shade takes it as it opens. */
+    private val hush = Runnable { if (root != null && page?.hasWindowFocus() != true) s.hush() }
 
     private val tick = object : Runnable { override fun run() { if (root != null) { state(); main.postDelayed(this, 1000) } } }
     private val fresh: () -> Unit = { if (root != null && reply == null) notices() }
@@ -178,7 +182,7 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
             return true
         }
     }.apply { visibility = View.GONE }
-    private var there = false
+    var there = false; private set
 
     private fun shape(): WindowManager.LayoutParams {
         val m = wm.currentWindowMetrics
@@ -195,8 +199,17 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         }
     }
-    fun attach() { there = runCatching { wm.addView(frame, shape()) }.isSuccess }
-    fun detach() { drop(); if (there) { there = false; runCatching { wm.removeViewImmediate(frame) } } }
+    fun attach() { there = if (page != null) { page.setContentView(frame); true } else runCatching { wm.addView(frame, shape()) }.isSuccess }
+    fun detach() { drop(); if (there) { there = false; if (page == null) runCatching { wm.removeViewImmediate(frame) } } }
+
+    /** On a page, leave the strip that the bar or Android's own buttons take. */
+    private fun fit() {
+        val m = wm.currentWindowMetrics
+        val nav = m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
+        val room = android.graphics.Insets.max(KeyService.room, nav)
+        tall = m.bounds.height() - room.bottom
+        frame.setPadding(room.left, 0, room.right, room.bottom)
+    }
 
     /** Builds the sheet just above the screen, ready to be drawn down. */
     fun grab(all: Boolean): Boolean {
@@ -204,7 +217,7 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
         if (!there) return false
         full = all; skin = Prefs.skin(); opened.clear(); reply = null
         sheet = build()
-        wm.updateViewLayout(frame, shape())
+        if (page == null) wm.updateViewLayout(frame, shape()) else fit()
         frame.removeAllViews()
         frame.addView(sheet, FrameLayout.LayoutParams(-1, -1))
         sheet.translationY = -tall.toFloat()
@@ -228,7 +241,9 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
         if (root == null) return
         behind = true
         settle(true)
-        for (t in longArrayOf(0, 300, 800, 1500)) main.postDelayed(hush, t)
+        // A page comes up behind Android's shade, not in front of it, so there it has to go at once.
+        val times = if (page == null) listOf(0L, 300, 800, 1500) else (0L..2000L step 100).toList()
+        for (t in times) main.postDelayed(hush, t)
     }
 
     private fun settle(open: Boolean) {
@@ -250,6 +265,7 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
         Live.listeners -= fresh
         Controls.follow(s, null)
         r.visibility = View.GONE; r.removeAllViews()
+        page?.leave()
     }
 
     // ---- the sheet ----
@@ -338,7 +354,7 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
         addView(ImageView(ctx).apply { setImageResource(k.icon); setColorFilter(ink) }, LinearLayout.LayoutParams(px(27), px(27)))
         addView(words(Controls.label(s, k), 11.5f, ink).apply { gravity = Gravity.CENTER; isSingleLine = true; ellipsize = TextUtils.TruncateAt.END; setPadding(0, px(7), 0, 0) }, LinearLayout.LayoutParams(-1, -2))
         contentDescription = "${Controls.label(s, k)}${if (k == Control.SHOT || k == Control.HOTSPOT || k == Control.RING || k == Control.ROTATE) "" else if (on) ", on" else ", off"}${if (k.opens) ". Opens Android's switch" else ""}"
-        dips(); setOnClickListener { if (Controls.tap(s, k)) close() else { state(); main.postDelayed({ state() }, 350) } }
+        dips(); setOnClickListener { if (Controls.tap(s, k)) close() else { state(); for (t in longArrayOf(350, 900)) main.postDelayed({ state() }, t) } }
     }
 
     // ---- notifications ----
@@ -360,11 +376,26 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
             list.addView(LinearLayout(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 val icon = runCatching { group[0].n.smallIcon?.loadDrawable(s) }.getOrNull()
-                if (icon != null) addView(ImageView(ctx).apply { setImageDrawable(icon.mutate()); setColorFilter(Color.WHITE); setBackgroundColor(skin.accent); setPadding(px(3), px(3), px(3), px(3)) }, LinearLayout.LayoutParams(px(22), px(22)).apply { marginEnd = px(9) })
+                if (icon != null) addView(ImageView(ctx).apply {
+                    val full = coloured(icon)
+                    setImageDrawable(icon.mutate())
+                    if (!full) { setColorFilter(Color.WHITE); setBackgroundColor(skin.accent); setPadding(px(3), px(3), px(3), px(3)) }
+                }, LinearLayout.LayoutParams(px(22), px(22)).apply { marginEnd = px(9) })
                 addView(words(group[0].app, 14.5f, skin.dim))
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(13); bottomMargin = px(1) })
             group.forEach { list.addView(notice(it), LinearLayout.LayoutParams(-1, -2)) }
         }
+    }
+
+    /** Notice icons are meant to be plain white shapes, but some phones swap in the app's own full-colour icon. */
+    private fun coloured(d: android.graphics.drawable.Drawable): Boolean {
+        val n = 24
+        val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, n, n); d.draw(Canvas(b))
+        val dots = IntArray(n * n); b.getPixels(dots, 0, n, 0, 0, n, n); b.recycle()
+        val seen = dots.filter { Color.alpha(it) > 128 }
+        val vivid = seen.count { maxOf(Color.red(it), Color.green(it), Color.blue(it)) - minOf(Color.red(it), Color.green(it), Color.blue(it)) > 40 }
+        return seen.size > dots.size * 0.8f || vivid > seen.size * 0.1f
     }
 
     private fun notice(a: Alert): View {
@@ -425,7 +456,7 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
     }
 
     private fun keys(f: View?) {
-        val imm = s.getSystemService(InputMethodManager::class.java)
+        val imm = ctx.getSystemService(InputMethodManager::class.java)
         if (f != null) imm.showSoftInput(f, 0) else root?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
     }
 
@@ -451,6 +482,51 @@ class Shade(private val s: KeyService, private val wm: WindowManager) {
     private fun leave(i: Intent) { runCatching { s.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; close() }
 }
 
+/**
+ * The shade as an ordinary page. A window floating over other apps is what scam apps use, and some phones turn a
+ * service off for it. A page is slower to appear, can't follow the finger, and pauses the app underneath.
+ */
+class PullActivity : android.app.Activity() {
+    var shade: Shade? = null; private set
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val s = KeyService.live ?: return finish()
+        live = this
+        shade = Shade(s, windowManager, this).apply { attach() }
+        styleBars(Prefs.skin())
+        window.decorView.setBackgroundColor(Color.TRANSPARENT)
+        pull(intent)
+    }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); pull(i) }
+
+    private fun pull(i: Intent) {
+        val sh = shade ?: return
+        // The service may have been switched off in between.
+        if (KeyService.live == null) return finish()
+        sh.show(i.getBooleanExtra(ALL, false))
+        if (i.getBooleanExtra(PULLED, false)) window.decorView.post { sh.takeOver() }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { shade?.back() ?: finish() }
+    override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); shade?.drop() }
+    override fun onStop() { super.onStop(); shade?.drop(); leave() }
+    override fun onDestroy() { shade?.drop(); shade = null; if (live === this) live = null; super.onDestroy() }
+
+    fun leave() { if (!isFinishing) { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0) } }
+
+    companion object {
+        private const val ALL = "all"; private const val PULLED = "pulled"
+        var live: PullActivity? = null; private set
+        /** [pulled]: Android's own shade is coming down behind the finger and has to be put away. */
+        fun open(s: KeyService, all: Boolean, pulled: Boolean = false) {
+            val i = Intent(s, PullActivity::class.java).putExtra(ALL, all).putExtra(PULLED, pulled)
+            runCatching { s.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+        }
+    }
+}
+
 /** Settings for the shade and the control panel. */
 class ShadeActivity : PageActivity() {
     override fun onResume() { super.onResume(); render() }
@@ -460,9 +536,15 @@ class ShadeActivity : PageActivity() {
         heading("TESSERA", "notifications")
         section("notification shade")
         val on = KeyService.live != null
+        val floats = Taskbar.guarded && !Prefs.shadePage
+        if (floats) text("Phones from this maker see a shade over other apps as a possible scam. When it opens, they turn \u201cTessera buttons\u201d off, and the taskbar goes with it. Turn on \u201copen as a page\u201d to avoid that.", 14f, skin.accent, 2, PLAIN)
+        fun wanted(risky: Boolean, then: () -> Unit) = if (risky) confirm(skin, "Your phone will probably turn \u201cTessera buttons\u201d off as soon as this shade opens, and the taskbar will vanish from your apps. Use it anyway?", "Use it", then) else then()
         toggle("Tessera's shade", if (on && Prefs.shade) "swipe down from the top of any app. The right-hand side opens all the controls" else if (on) "off; Android's own opens instead" else "tap, then turn on \u201cTessera buttons\u201d in the list that opens", on && Prefs.shade) {
-            if (on) { Prefs.shade = !Prefs.shade; render() }
-            else { Prefs.shade = true; runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+            if (on && Prefs.shade) { Prefs.shade = false; render() }
+            else wanted(floats) { Prefs.shade = true; if (on) render() else runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
+        }
+        if (on && Prefs.shade) toggle("open as a page", if (Prefs.shadePage) "nothing floats over your apps; the app underneath pauses while it's open" else "off; it floats over your apps and follows your finger", Prefs.shadePage) {
+            if (Prefs.shadePage) wanted(Taskbar.guarded) { Prefs.shadePage = false; render() } else { Prefs.shadePage = true; render() }
         }
         if (on && Prefs.shade) text("On the lock screen, and while an app fills the whole screen, a swipe opens Android's.", 14f, skin.dim, 2, PLAIN)
         toggle("notification access", if (ears()) "on; read on this phone and never sent anywhere" else "needed to list your notifications", ears()) {

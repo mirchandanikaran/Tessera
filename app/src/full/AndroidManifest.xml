@@ -42,6 +42,17 @@
         </service>
 
         <activity android:name=".ShadeActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity
+            android:name=".PullActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/pull_name"
+            android:launchMode="singleInstance"
+            android:screenOrientation="behind"
+            android:taskAffinity=".pull"
+            android:theme="@style/Pull"
+            android:windowSoftInputMode="adjustNothing" />
 
         <!-- Phone -->
         <activity android:name=".PhoneActivity" android:taskAffinity="app.tessera.launcher.phone" android:clearTaskOnLaunch="true" android:exported="true" android:label="@string/phone_name" android:screenOrientation="portrait">

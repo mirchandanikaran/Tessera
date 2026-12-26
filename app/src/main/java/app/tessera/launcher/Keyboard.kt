@@ -10,8 +10,10 @@ import android.graphics.RectF
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.text.TextPaint
+import android.text.TextUtils
 import android.util.SparseArray
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -28,11 +30,13 @@ import android.view.textservice.TextInfo
 import android.view.textservice.TextServicesManager
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
  * A flat, square keyboard. What you type goes straight to the app you're typing in: nothing is kept, logged
- * or sent. Suggestions come from the phone's own spell checker, and are off wherever an app asks for that.
+ * or sent. Suggestions come from the phone's own spell checker and Tessera's word lists, and are off wherever an
+ * app asks for that. Sliding from letter to letter types a whole word; see [Flow].
  */
 class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionListener {
     private var view: KeysView? = null
@@ -42,12 +46,17 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
     private var asked = 0
     private val ui = Handler(Looper.getMainLooper())
     private val ask = Runnable { askForWords() }
+    /** The word just swiped, for as long as the cursor sits right after it, and everything it might have been. */
+    private var flowed: String? = null
+    private var guesses: List<String> = emptyList()
+    private var starts: List<String> = emptyList()
 
     override fun onCreateInputView(): View = KeysView(this).also { view = it }
     override fun onEvaluateFullscreenMode() = false
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        Words.load(this)
         val kind = info.inputType and InputType.TYPE_MASK_CLASS
         val shape = info.inputType and InputType.TYPE_MASK_VARIATION
         val text = kind == InputType.TYPE_CLASS_TEXT
@@ -59,8 +68,9 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
             info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0 && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0
         view?.start(
             if (kind == InputType.TYPE_CLASS_PHONE || kind == InputType.TYPE_CLASS_NUMBER) Board.PAD else if (kind == InputType.TYPE_CLASS_DATETIME) Board.SYMBOLS else Board.LETTERS,
-            if (address) "@" else if (link) "/" else ",", kind == InputType.TYPE_CLASS_PHONE, secret, actionIcon(info),
+            if (address) "@" else if (link) "/" else ",", kind == InputType.TYPE_CLASS_PHONE, secret, actionIcon(info), text && !secret && !address && !link && Prefs.flow,
         )
+        flowed = null
         checker?.close()
         checker = if (suggest) runCatching {
             getSystemService(TextServicesManager::class.java)?.newSpellCheckerSession(
@@ -97,16 +107,44 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
         view?.auto(i.inputType != 0 && (currentInputConnection?.getCursorCapsMode(i.inputType) ?: 0) != 0)
     }
 
-    fun type(s: String) { currentInputConnection?.commitText(s, 1) }
+    fun type(s: String) {
+        // A letter tapped after a swiped word starts the next word; punctuation belongs to this one.
+        val gap = if (fresh() && s.firstOrNull()?.isLetterOrDigit() == true) " " else ""
+        flowed = null
+        currentInputConnection?.commitText(gap + s, 1)
+    }
+
+    /** Whether the cursor is still right after the word that was swiped last. */
+    private fun fresh(): Boolean = flowed?.let { before(it.length) == it } == true
+
+    /** Puts in the best guess for a swipe and offers the others above the keys. */
+    fun flow(words: List<String>, shift: Boolean, lock: Boolean) {
+        val ic = currentInputConnection ?: return
+        val text = before(160)
+        val gap = Typing.gap(text)
+        val kind = currentInputEditorInfo?.inputType ?: 0
+        val first = shift || (gap.isNotEmpty() && TextUtils.getCapsMode(text + gap, text.length + gap.length, kind) != 0)
+        guesses = words.map { Typing.cased(it, first, lock) }.distinct()
+        flowed = guesses[0]
+        ic.commitText(gap + guesses[0], 1)
+        ui.removeCallbacks(ask); sequence++
+        view?.words = guesses.drop(1)
+    }
 
     fun space() {
         val ic = currentInputConnection ?: return
+        flowed = null
         if (suggest && Typing.endsSentence(before(2))) {
             ic.beginBatchEdit(); ic.deleteSurroundingText(1, 0); ic.commitText(". ", 1); ic.endBatchEdit()
         } else ic.commitText(" ", 1)
     }
 
-    fun delete() = sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+    /** One letter, or the whole of a word that was only just swiped. */
+    fun delete() {
+        val w = flowed
+        if (w != null && fresh() && currentInputConnection?.getSelectedText(0).isNullOrEmpty()) { flowed = null; currentInputConnection?.deleteSurroundingText(w.length, 0) }
+        else { flowed = null; sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL) }
+    }
 
     fun enter() {
         val i = currentInputEditorInfo
@@ -120,12 +158,20 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
 
     // ---- suggestions ----
 
-    private fun refresh() { ui.removeCallbacks(ask); if (suggest) ui.postDelayed(ask, 110) else view?.words = emptyList() }
+    private fun refresh() {
+        ui.removeCallbacks(ask)
+        if (fresh()) return // the other guesses stay up until you carry on
+        flowed = null
+        if (suggest) ui.postDelayed(ask, 110) else view?.words = emptyList()
+    }
 
     private fun askForWords() {
         val text = before(160)
         sequence++
-        if (Typing.word(text).length < 2) { view?.words = emptyList(); return }
+        val typed = Typing.word(text)
+        if (typed.length < 2) { view?.words = emptyList(); return }
+        starts = Words.lexicon?.starting(typed, 4).orEmpty()
+        if (checker == null) { offer(emptyList()); return }
         // The whole sentence, because checkers judge a word by the ones around it.
         val line = Typing.sentence(text)
         asked = line.length
@@ -135,9 +181,9 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
     override fun onGetSentenceSuggestions(r: Array<out SentenceSuggestionsInfo>?) {
         val all = r?.firstOrNull() ?: return
         // Only the word at the cursor matters: the one that ends where the text we sent ends.
-        val i = (0 until all.suggestionsCount).lastOrNull { all.getOffsetAt(it) + all.getLengthAt(it) == asked } ?: return
-        val s = all.getSuggestionsInfoAt(i)
-        ui.post { show(s) }
+        val i = (0 until all.suggestionsCount).lastOrNull { all.getOffsetAt(it) + all.getLengthAt(it) == asked }
+        val s = i?.let(all::getSuggestionsInfoAt)
+        ui.post { if (s != null) show(s) else if (flowed == null) offer(emptyList()) }
     }
 
     @Deprecated("Deprecated in Java")
@@ -145,15 +191,58 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
 
     private fun show(s: SuggestionsInfo) {
         if (s.sequence != sequence) return // you've typed on since
+        offer((0 until s.suggestionsCount.coerceAtLeast(0)).map { s.getSuggestionAt(it) })
+    }
+
+    /** Ways to finish the word come first, then the spell checker's corrections. */
+    private fun offer(fixes: List<String>) {
         val w = Typing.word(before(48))
-        view?.words = (0 until s.suggestionsCount.coerceAtLeast(0)).map { Typing.match(w, s.getSuggestionAt(it)) }.filter { it != w }.distinct()
+        if (w.length < 2) { view?.words = emptyList(); return }
+        view?.words = (starts.take(2) + fixes + starts.drop(2)).map { Typing.match(w, it) }.filter { !it.equals(w, true) || (it != w && it.any(Char::isUpperCase)) }.distinct()
     }
 
     fun take(word: String) {
         val ic = currentInputConnection ?: return
+        if (fresh()) { // a better guess for the last swipe
+            val was = flowed!!
+            flowed = word
+            ic.beginBatchEdit(); ic.deleteSurroundingText(was.length, 0); ic.commitText(word, 1); ic.endBatchEdit()
+            view?.words = guesses - word
+            return
+        }
         val w = Typing.word(before(48))
         ic.beginBatchEdit(); ic.deleteSurroundingText(w.length, 0); ic.commitText("$word ", 1); ic.endBatchEdit()
         view?.words = emptyList()
+    }
+}
+
+/** The word lists, read once in the background and kept while the keyboard is in use. */
+private object Words {
+    @Volatile var lexicon: Lexicon? = null; private set
+    private var with: Boolean? = null
+    fun load(c: Context) {
+        val hindi = Prefs.hinglish
+        if (with == hindi) return
+        with = hindi
+        val assets = c.applicationContext.assets
+        kotlin.concurrent.thread(name = "words", priority = Thread.MIN_PRIORITY + 1) {
+            val lists = listOf("words.txt") + if (hindi) listOf("hinglish.txt") else emptyList()
+            val made = runCatching { Lexicon(lists.map { f -> assets.open(f).bufferedReader().use { it.readText() } }) }.onFailure { Trouble.note("word lists", it) }.getOrNull()
+            if (with == hindi) lexicon = made
+        }
+    }
+}
+
+/** Where a sliding finger has been. */
+private class Trail {
+    var xs = FloatArray(128); var ys = FloatArray(128); var n = 0; private set
+    /** The furthest it has been from where it started. */
+    var far = 0f; private set
+    fun add(x: Float, y: Float, least: Float) {
+        if (n > 0 && hypot(x - xs[n - 1], y - ys[n - 1]) < least) return
+        if (n == xs.size) { xs = xs.copyOf(n * 2); ys = ys.copyOf(n * 2) }
+        xs[n] = x; ys[n] = y; n++
+        far = maxOf(far, hypot(x - xs[0], y - ys[0]))
     }
 }
 
@@ -161,7 +250,7 @@ class Keyboard : InputMethodService(), SpellCheckerSession.SpellCheckerSessionLi
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class KeysView(private val ime: Keyboard) : View(ime) {
     private class Spot(val key: Key, val box: RectF)
-    private class Press(var spot: Spot, val x: Float) { var alts = ""; var pick = 0; var done = false }
+    private class Press(var spot: Spot, val x: Float) { var alts = ""; var pick = 0; var done = false; var trail: Trail? = null; var flowing = false }
 
     private val dp = resources.displayMetrics.density
     private val ui = Handler(Looper.getMainLooper())
@@ -171,6 +260,7 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
     private var comma = ","
     private var phone = false
     private var secret = false
+    private var flow = false
     private var action = R.drawable.k_enter
     private var spots: List<List<Spot>> = emptyList()
     private val presses = SparseArray<Press>()
@@ -182,6 +272,14 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
 
     var words: List<String> = emptyList()
         set(v) { if (v != field) { field = v; invalidate() } }
+    /** The middles of the 26 letter keys and the width of one, for reading swipes. */
+    private val midX = FloatArray(26)
+    private val midY = FloatArray(26)
+    private var unit = 1f
+    /** The last swipe's line, fading away. */
+    private var ghost: Trail? = null
+    private var ghostAt = 0L
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private var wordBoxes: List<Pair<String, RectF>> = emptyList()
     private var wordDown: String? = null
 
@@ -216,9 +314,9 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); post { if (isAttachedToWindow && height > 0) clearGestures() } }
 
-    fun start(b: Board, comma: String, phone: Boolean, secret: Boolean, action: Int) {
+    fun start(b: Board, comma: String, phone: Boolean, secret: Boolean, action: Int, flow: Boolean) {
         skin = Prefs.skin()
-        home = b; board = b; this.comma = comma; this.phone = phone; this.secret = secret; this.action = action
+        home = b; board = b; this.comma = comma; this.phone = phone; this.secret = secret; this.action = action; this.flow = flow; ghost = null
         shift = false; lock = false; byHand = false; words = emptyList(); emojiY = 0f
         letGo(); arrange(); requestLayout()
     }
@@ -236,12 +334,13 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
         val rows = Typing.rows(board, comma, phone)
         val side = 3 * dp
         val units = if (board == Board.PAD) 4f else 10f
-        val unit = (width - 2 * side) / units
+        unit = (width - 2 * side) / units
         spots = rows.mapIndexed { r, keys ->
             var x = side + (units - keys.sumOf { it.weight.toDouble() }.toFloat()) / 2 * unit
             val top = strip + (if (board == Board.EMOJI) 3 else r) * rowH
             keys.map { k -> Spot(k, RectF(x + gap, top + gap, x + k.weight * unit - gap, top + rowH - gap)).also { x += k.weight * unit } }
         }
+        if (board == Board.LETTERS) for (row in spots) for (s in row) if (s.key.kind == KeyKind.CHAR) (s.key.out[0] - 'a').let { if (it in 0..25) { midX[it] = s.box.centerX(); midY[it] = s.box.centerY() } }
         invalidate()
     }
 
@@ -271,7 +370,7 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
     override fun onDraw(c: Canvas) {
         c.drawColor(back)
         if (board == Board.EMOJI) drawEmoji(c) else drawWords(c)
-        val held = (0 until presses.size()).map { presses.valueAt(it).spot }
+        val held = (0 until presses.size()).map { presses.valueAt(it) }.filter { !it.flowing }.map { it.spot }
         for (row in spots) for (s in row) {
             val k = s.key; val on = s in held && k.kind != KeyKind.CHAR
             val special = k.kind != KeyKind.CHAR && k.kind != KeyKind.SPACE
@@ -287,7 +386,24 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
                 KeyKind.SPACE -> Unit
             }
         }
-        for (i in 0 until presses.size()) presses.valueAt(i).let { if (!it.done && it.spot.key.kind == KeyKind.CHAR) pop(c, it) }
+        drawTrail(c)
+        for (i in 0 until presses.size()) presses.valueAt(i).let { if (!it.done && !it.flowing && it.spot.key.kind == KeyKind.CHAR) pop(c, it) }
+    }
+
+    /** The line behind a sliding finger, thin and faint where it began. It fades once the finger lifts. */
+    private fun drawTrail(c: Canvas) {
+        val now = (0 until presses.size()).map { presses.valueAt(it) }.firstOrNull { it.flowing && !it.done }?.trail
+        val t = now ?: ghost ?: return
+        val left = if (now != null) 1f else 1f - (SystemClock.uptimeMillis() - ghostAt) / 220f
+        if (left <= 0f) { ghost = null; return }
+        line.color = skin.accent
+        val from = maxOf(1, t.n - 120)
+        for (i in from until t.n) {
+            val p = (i - from + 1f) / (t.n - from)
+            line.alpha = (255 * left * (0.25f + 0.75f * p)).toInt(); line.strokeWidth = (3 + 5 * p) * dp
+            c.drawLine(t.xs[i - 1], t.ys[i - 1], t.xs[i], t.ys[i], line)
+        }
+        if (now == null) postInvalidateOnAnimation()
     }
 
     /** The pressed letter jumps up above your thumb in your accent colour. */
@@ -359,7 +475,10 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
                 if (y < strip - 6 * dp && wordBoxes.isNotEmpty()) { wordDown = wordBoxes.firstOrNull { it.second.contains(x, y) }?.first; invalidate(); return true }
                 // The next thumb landing finishes the last one's letter, in the right order.
                 for (n in 0 until presses.size()) presses.valueAt(n).let { finish(it); it.done = true }
-                at(x, y)?.let { press(e.getPointerId(i), it, x) }
+                at(x, y)?.let { s ->
+                    press(e.getPointerId(i), s, x)
+                    if (flow && board == Board.LETTERS && s.key.out.singleOrNull()?.isLetter() == true) presses[e.getPointerId(i)]?.trail = Trail().apply { add(x, y, 0f) }
+                }
             }
             MotionEvent.ACTION_MOVE -> {
                 if (emojiFrom >= 0) {
@@ -367,7 +486,10 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
                     if (emojiMoved) { emojiY = (emojiStart + emojiFrom - e.y).coerceIn(0f, emojiMax); invalidate() }
                     return true
                 }
-                for (n in 0 until e.pointerCount) presses[e.getPointerId(n)]?.let { slide(it, e.getX(n), e.getY(n)) }
+                for (n in 0 until e.pointerCount) presses[e.getPointerId(n)]?.let { p ->
+                    p.trail?.let { t -> for (h in 0 until e.historySize) t.add(e.getHistoricalX(n, h), e.getHistoricalY(n, h), 2 * dp); t.add(e.getX(n), e.getY(n), 2 * dp) }
+                    slide(p, e.getX(n), e.getY(n))
+                }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (emojiFrom >= 0) {
@@ -376,7 +498,7 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
                 }
                 wordDown?.let { w -> if (wordBoxes.any { it.first == w && it.second.contains(x, y) }) { tick(); ime.take(w) } }
                 wordDown = null
-                presses[e.getPointerId(i)]?.let { presses.remove(e.getPointerId(i)); if (!it.done) finish(it) }
+                presses[e.getPointerId(i)]?.let { presses.remove(e.getPointerId(i)); if (!it.done) { it.trail?.add(x, y, dp); finish(it) } }
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL -> { emojiFrom = -1f; letGo() }
@@ -402,7 +524,7 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
             KeyKind.DELETE -> { ime.delete(); ui.postDelayed(object : Runnable { override fun run() { if (holds(p)) { ime.delete(); ui.postDelayed(this, 45) } } }, wait) }
             KeyKind.SPACE -> ui.postDelayed({ if (holds(p)) { p.done = true; ime.switch() } }, wait + 200)
             KeyKind.CHAR -> if (s.key.alts.isNotEmpty()) ui.postDelayed({
-                if (holds(p) && !p.done && p.spot === s) { p.alts = if (shift || lock) s.key.alts.map { it.uppercaseChar() }.joinToString("") else s.key.alts; tick(); invalidate() }
+                if (holds(p) && !p.done && !p.flowing && p.spot === s) { p.alts = if (shift || lock) s.key.alts.map { it.uppercaseChar() }.joinToString("") else s.key.alts; tick(); invalidate() }
             }, wait)
             else -> Unit
         }
@@ -420,12 +542,21 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
             return
         }
         if (p.spot.key.kind != KeyKind.CHAR) return
+        // Less than a key's width is a thumb rolling onto the next key; further is a word being drawn.
+        if (p.flowing || (p.trail?.far ?: 0f) > unit * 0.85f) { p.flowing = true; ghost = null; invalidate(); return }
         val s = at(x, y) ?: return
         if (s !== p.spot && s.key.kind == KeyKind.CHAR && !p.spot.box.contains(x, p.spot.box.centerY()).and(abs(y - p.spot.box.centerY()) < rowH * 0.8f)) { p.spot = s; invalidate() }
     }
 
     private fun finish(p: Press) {
         if (p.done) return
+        val drawn = p.trail
+        if (p.flowing && drawn != null) {
+            ghost = drawn; ghostAt = SystemClock.uptimeMillis()
+            val words = Words.lexicon?.let { Flow.read(drawn.xs, drawn.ys, drawn.n, midX, midY, unit, it, 7) }.orEmpty()
+            if (words.isNotEmpty()) { ime.flow(words, shift, lock); if (!lock) { shift = false; byHand = false } }
+            invalidate(); return
+        }
         val k = p.spot.key
         when (k.kind) {
             KeyKind.CHAR -> { ime.type(if (p.alts.isNotEmpty()) p.alts[p.pick].toString() else shown(k)); if (!lock) { shift = false; byHand = false } }

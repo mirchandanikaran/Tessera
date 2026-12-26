@@ -1,0 +1,108 @@
+# Everyday Hindi as people type it in English letters, written for Tessera.
+# Each block starts with how common its words are, on the same 0 to 255 scale as Android's English list.
+# Where people spell a word several ways, the usual spelling comes first or is in a higher block.
+
+= 168
+hai nahi kya aur bhi toh ka ki ke ko se ho kar tha thi raha rahi rahe hain hoon yeh woh mein aap tum mujhe koi kuch ab hi ne par sab bhai yaar haan acha
+
+= 150
+hu hun na ye wo mai tu hum mera meri mere tera teri tere apna apni apne uska uski uske iska iski iske unka unki unke inka inki inke
+hamara hamari hamare tumhara tumhari tumhare aapka aapki aapke tujhe tumhe tumhein aapko humko humein hume unko unhe unhein inko inhe usko use isko ise usse isse mujhse tujhse tumse aapse humse unse kisi kisko kise kiska kiski kiske
+kaise kaisa kaisi kab kahan kaha kaun kyun kyu kyunki kitna kitne kitni kidhar idhar udhar yahan yaha wahan waha jab tab jaise jaisa jaisi waise waisa waisi aise aisa aisi jo jis jisko jiska jiski jiske
+abhi aaj kal phir fir baad pehle pahle subah shaam raat din dopahar parso jaldi der hamesha kabhi roz
+karo karna karta karti karte karke karne karunga karungi karega karegi karenge karoge kiya ki kiye kare karein karu karun
+hoga hogi honge hota hoti hote hona hone hua hui hue hoke hokar ho jao jao ja jana jaana jata jati jate jaata jaati jaate jaunga jaungi jayega jayegi jaega jayenge jaye gaya gayi gaye gya
+aao aa aana ana aata aati aate aaya aayi aaye aunga aungi aayega aayegi aayenge aaja aajao aa jao
+theek thik thek accha achha achhi achi acche ache bahut bohot bohat bhot zyada jyada thoda thodi thode sirf bas bilkul sahi galat
+matlab lekin magar agar warna wala wali wale saath sath liye lie tak bina kyonki isliye isiliye
+pata chahiye chaiye sakta sakti sakte lagta lagti lagte laga lagi lage raho rehna rehta rehti rehte
+bol bolo bola boli bole bolna bolta bolti bolte bata batao batao batana bataya batati bataunga batata bta btao
+de do dena deta deti dete diya di diye dunga dungi dega degi denge dedo dijiye dijiyega
+le lo lena leta leti lete liya li lunga lungi lega legi lenge lelo lijiye
+dekh dekho dekha dekhi dekhna dekhta dekhte dekhti dekhke dekhunga dekhlo dekhte
+haa han ji nhi nahin nai mat naa arre are oye abe chal chalo chalta chalti chalte chalna chala chali chale chalega chalegi chalenge
+log logo logon baat baatein baate kaam cheez cheezein cheeze ghar paisa paise dost dosto
+
+= 130
+mummy papa maa baap bhaiya didi behen behan beta beti bacha baccha bacche bache dada dadi nana nani chacha chachi mama mami mausi bua bhabhi jija pati patni biwi ladka ladki ladke ladkiyan ladkiya aadmi aurat
+soch socho socha sochna sochta sochti sochte samajh samjho samjha samjhi samjhe samajhna samajhta samjhao samjhana samajhte
+sun suno suna suni sunna sunta sunti sunte sunao sunaya sunlo
+khana khaana khao khaya khayi khaye khata khati khate khaunga khilao khila
+peena pina piyo piya pita peeta peeti pani paani chai doodh roti sabzi dal daal chawal sabji mithai namak cheeni
+aagaya aagayi aagaye hogaya hogayi hogaye karliya kardo kardiya kardi karlo karle karlena kardena karwao karwana karwa karao
+milna milte milta milti mila mili mile milo milega milegi milenge milke milunga milungi
+puch pucho pooch poocho pucha poocha puchna poochna puchta puchte
+likh likho likha likhna likhta likhte padh padho padha padhna padhai padhta padhte padhi
+bhej bhejo bheja bheji bheje bhejna bhejta bhejte bhejdo bhejdiya bhejunga bhejti
+rakh rakho rakha rakhna rakhta rakhte rakhi rakhe rakhna rakhunga
+nikal niklo nikla nikle nikli nikalna nikalta nikalte nikalo niklenge
+pahunch pahuncha pahunche pahunchna pahuch pahucha pohoch pohch pahunchte pahunchunga
+utha utho uthna uthta uthi uthao baith baitho baitha baithna baithe baithi so sona sota soja sojao soya soye so jao sone soti
+ruk ruko ruka rukna rukta rukja ruke khatam shuru band khol kholo khola kholna
+mil gaya milgaya dhyan dhyaan khayal khyal zaroor jarur jaroor zarurat jarurat zaruri jaruri
+mushkil aasan asaan pyaar pyar pyari pyara dil khush khushi dukh gussa darr dar maza mazaa maze mazak mast badhiya badiya bekar bakwas faltu ganda gandi gande
+bada badi bade chota choti chote chhota chhoti chhote naya nayi naye purana purani purane lamba lambi garam garmi thanda thandi thand sardi barish baarish mausam hawa dhoop
+paas pas door dur upar neeche niche andar bahar aage peeche piche beech samne saamne saamne taraf
+hafta hafte mahina mahine saal ghanta ghante minat waqt samay time pe din bhar rozana aajkal abhitak tabhi jabhi kabse kabtak tabse jabse abse
+ek do teen char chaar paanch panch chhe saat aath nau dus das bees pachas sau hazaar hazar lakh crore karod dono teeno pehla pehli dusra doosra dusri doosri dusre doosre teesra aadha aadhi pura poora puri poori pure poore sara saara saari saare sare
+kitab school college daftar dukaan dukan bazaar bazar gaadi gadi rasta raasta gaon gaav shehar sheher sadak kamra darwaza khidki chabi
+naam umar zindagi jindagi duniya desh bharat sarkar kahani gaana gana gaane gane
+kripya shukriya dhanyavad dhanyawad namaste namaskar maaf maafi mafi swagat badhai mubarak shubh alvida
+bhagwan bhagwaan khuda allah ram krishna jai mandir pooja puja prasad
+shayad wahi yahi vahi vaha vahan voh vo vah yehi yahin wahin kahin kahi kabhikabhi har kaafi kafi itna itni itne utna utni utne jitna jitni jitne khud alag dobara wapas vapas wapis akela akele akeli
+karra karri krna krta krti krte krke kro krdo krdiya kr rha rhi rhe tmhara tmhe mjhe mko tko kuchh kch kuchbhi koibhi sabhi sabko sabse sabka sabke
+
+= 112
+aapne tumne maine humne usne isne unhone inhone kisne jisne tune mene hamne
+aisehi waisehi kyuki kyuke isse hise tabhi varna yani yaani jabki balki halanki halaanki jabtak agarcha chahe
+chahta chahti chahte chaha chaho chahata chahiye chahie chahiyein
+bulao bulaya bulana bulata bulate bula manao manana mana mano mana maan maano maana maanta maante maanna
+banao banaya banana banata banate bana bani bane banna banta bante banati banegi banega banayenge
+lagao lagaya lagana lagata lagate lagega lagegi lagna lagra lagri
+hatao hataya hatana badlo badla badal badalna badlna sudhar sudharo thik karo
+jeet jeeto jeeta jeetna haar haara haarna haaro khel khelo khela khelna khelte khelta khelenge
+ghoom ghumna ghoomna ghumne ghoomne ghuma ghumao tehlna daud daudna bhaag bhago bhaagna bhaga
+hasna hasta haste haso hasao hasi hansi rona rota rote roti ro royi roya
+marna mar mara mare maro maar maaro maara maarna marunga jeena jina jiyo jeete
+seekh sikho seekho sikha sikhao seekhna sikhna sikhaya
+bech becho becha bechna kharid kharido kharida kharidna kharidne khareedna khareed
+kamao kamana kamata kamai kharcha kharch udhar udhaar karz kiraya kimat keemat mehnga mehenga mehnge mehngi sasta sasti saste bachat bachao bachana bacha
+bhool bhul bhoolna bhulna bhula bhulo bhoolo bhulana yaad yaadein yaade
+jaan jano janta jante janti jaante jaanta jaanti jaanna janna jaankar jana jaana pehchan pehchano pehchana
+intezaar intezar intzaar bharosa vishwas yakeen yakin umeed ummeed koshish mehnat himmat izzat ijjat sharam sharm
+pareshan pareshaan pareshani tension chinta fikar fikr dikkat problem takleef taklif dard bimar bimaar bukhar dawai dawa
+kapda kapde jute joote chashma ghadi thaila bartan bistar pankha batti bijli paani
+sir sar baal aankh aankhen ankh ankhe kaan naak muh munh haath hath pair pet gala dimag dimaag
+kutta kutte billi gaay gai bakri ghoda sher haathi machli murga chidiya bandar
+aam kela seb santara angoor aloo pyaz pyaaz tamatar adrak lehsun mirchi haldi masala nimbu gobhi palak bhindi matar baingan
+samosa pakora pakoda paratha paneer biryani pulao kheer halwa jalebi laddu barfi lassi chutney achar raita khichdi poha idli dosa vada pav bhaji golgappe momos thali tiffin nashta naashta
+lal laal neela nila peela pila hara safed kala kaala gulabi rang
+somwar mangalwar budhwar guruwar shukrawar shaniwar raviwar itwar
+diwali holi rakhi eid navratri dussehra janmashtami lohri onam pongal ganesh chaturthi karwa chauth sankranti
+shaadi shadi byah sagai mehndi sangeet dulha dulhan baraat barat rishta rishte rishtey rishtedar parivar khandaan
+tyohar tyohaar chutti chhutti chuttiyan safar yatra ticket gaana naach nacho nachna naachna
+sundar khoobsurat khubsurat sunder pagal paagal bewakoof bevkoof chalak hoshiyar samajhdar seedha sidha ulta tedha saaf saf safai
+zabardast jabardast kamaal kamal gazab gajab lajawab shandar shaandar badhiyaa ekdum ekdam jugaad jugad timepass setting scene
+kaash kash aakhir akhir aakhri akhri asli nakli sach sachi sachchi sachha sacha jhooth jhoot jhut jhuth jhootha jhutha kasam wada vaada vada
+bhookh bhukh bhook bhukha pyaas pyas neend nind sapna sapne thak thaka thaki thakna thak gaya aaram aram
+gali galli mohalla makaan makan zameen jameen khet kisan mazdoor naukri nokri naukar malik maalik neta raja rani
+achanak dheere dhire chup chupchap chupke jor zor zorse aaraam aaramse araamse pyaarse
+sawal sawaal jawab jawaab fark farak faisla kanoon adalat police chor chori
+sehat sehatmand kasrat vyayam yoga doctor aspatal
+baarah gyarah barah terah chaudah pandrah solah satrah atharah unnis tees chalis saath sattar assi nabbe dhai dedh sava pauna
+haina hena nahito nahihai kyahua kyahai kyabaat koina chaloji hanji haanji nahiji bhaisahab bhaisaab behenji uncleji auntyji
+karlenge karlunga karlungi karlega kardunga kardungi kardega kardenge karpao karpaya karsakta dedunga dedungi dedega lelunga lelungi lelega bataungi batayega batayenge batadena batado bolunga bolungi bolega boldo boldena
+aajao aajana aajayega aajaunga chalajaunga chalejao jaraha jarahi jarahe aaraha aarahi aarahe karraha karrahi karrahe
+puchunga poochunga sochunga dekhega dekhegi dekhenge sunega sunenge padhunga padhega likhunga likhega khayega khayenge piyega piyenge soyega sounga uthega uthunga milega rukunga rukega baithega baithunga niklunga niklega pahunchega
+chaddi budhu budhau nalayak kaminey kamina ullu gadha gadhe gadhi chirkut
+desi videshi angrezi angreji hinglish punjabi marathi gujarati bangali bengali tamil telugu malayalam kannada urdu sanskrit bhojpuri
+shabash shaabaash jeetey raho jiyo wah waah waahwaah uff arey arrey hayee haye achhaji offo
+
+= 100
+Delhi Dilli Mumbai Bangalore Bengaluru Chennai Kolkata Hyderabad Pune Ahmedabad Jaipur Lucknow Kanpur Nagpur Indore Bhopal Patna Vadodara Ghaziabad Indirapuram Noida Gurgaon Gurugram Faridabad Agra Varanasi Banaras Meerut Surat Rajkot Ranchi Raipur Chandigarh Amritsar Ludhiana Jalandhar Dehradun Haridwar Rishikesh Shimla Manali Srinagar Jammu Guwahati Kochi Mysore Goa Udaipur Jodhpur Allahabad Prayagraj Mathura Vrindavan Ayodhya
+Punjab Haryana Rajasthan Gujarat Maharashtra Karnataka Kerala Bihar Jharkhand Odisha Assam Himachal Uttarakhand Telangana
+Rahul Amit Rohit Rohan Karan Arjun Vikram Vikas Vivek Ajay Vijay Sanjay Rajesh Suresh Ramesh Mahesh Dinesh Mukesh Rakesh Manish Ashish Abhishek Aditya Akash Ankit Anil Sunil Sachin Saurabh Gaurav Harsh Nikhil Mohit Varun Tarun Deepak Pankaj Manoj Shivam Shubham Aman Ayush Yash Kunal Sameer Imran Salman Faizan
+Priya Pooja Neha Anjali Sneha Kavita Sunita Anita Ritu Nisha Shreya Divya Swati Preeti Jyoti Rekha Meena Seema Aarti Kajal Komal Simran Riya Diya Isha Tanvi Aishwarya Deepika Ayesha Fatima Zoya
+Sharma Verma Gupta Singh Kumar Yadav Mishra Pandey Tiwari Agarwal Aggarwal Jain Mehta Shah Patel Desai Joshi Kulkarni Reddy Rao Nair Iyer Menon Khanna Kapoor Malhotra Chopra Bhatia Arora Sethi Chauhan Rathore Rajput Thakur Khan Ansari Sheikh Banerjee Mukherjee Chatterjee Das Ghosh Bose Dutta
+Swiggy Zomato Flipkart Paytm Myntra Ola Rapido Blinkit Zepto Jio Airtel Aadhaar Aadhar UPI
+rupaye rupay rupee rupees paisa lakhs crores

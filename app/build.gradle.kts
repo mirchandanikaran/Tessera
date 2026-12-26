@@ -17,8 +17,8 @@ android {
         applicationId = "app.tessera.launcher"
         minSdk = 31
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 7
+        versionName = "1.6"
     }
     signingConfigs {
         if (signing.containsKey("storeFile")) create("release") {

@@ -60,12 +60,18 @@ object Taskbar {
     val SIZES = listOf("small" to 19, "medium" to 24, "large" to 30)
     val COLOURS = listOf("black", "accent", "white")
 
+    /**
+     * These makers' phones treat a large window drawn over another app by an accessibility service as a scam, and turn
+     * the service off. The bar alone is left be, so on them Tessera's shade stays off unless the owner insists.
+     */
+    val guarded = android.os.Build.MANUFACTURER.orEmpty().lowercase() in setOf("oneplus", "oppo", "realme")
+
     /** Told on the main thread when the bar should be drawn afresh or has moved between pages and apps. */
     val listeners = LinkedHashSet<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
     private var shown = ""
 
-    private fun look() = "${Prefs.buttons} ${Prefs.everywhere} ${Prefs.aside} ${Prefs.shade} ${Prefs.barKeys} ${Prefs.barSize} ${Prefs.barColour} ${if (Prefs.barColour == 1) Prefs.accent else 0} ${Prefs.startIcon.lastModified()} ${KeyService.live != null}"
+    private fun look() = "${Prefs.buttons} ${Prefs.everywhere} ${Prefs.aside} ${Prefs.shade}${Prefs.shadePage} ${Prefs.barKeys} ${Prefs.barSize} ${Prefs.barColour} ${if (Prefs.barColour == 1) Prefs.accent else 0} ${Prefs.startIcon.lastModified()} ${KeyService.live != null}"
     private val check = Runnable { val now = look(); if (now != shown) { shown = now; listeners.toList().forEach { it() } } }
 
     /** Cheap to call after any change of settings. */
@@ -119,13 +125,13 @@ class KeyService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
 
     private val screen = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = place() }
-    private val shut = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = shade.close() }
+    private val shut = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = clear() }
     private val turns = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(id: Int) = Unit
         override fun onDisplayRemoved(id: Int) = Unit
         override fun onDisplayChanged(id: Int) = place()
     }
-    private val redraw: () -> Unit = { side = Gravity.NO_GRAVITY; place() }
+    private val redraw: () -> Unit = { layer(); side = Gravity.NO_GRAVITY; place() }
     /** Android doesn't tell a window like this one when an app goes full screen, so look now and then while it matters. */
     private val look = object : Runnable { override fun run() = place() }
 
@@ -136,7 +142,7 @@ class KeyService : AccessibilityService() {
         shade = Shade(this, wm)
         edge = View(this).apply { setOnTouchListener(pull) }
         live = this
-        shade.attach()
+        layer()
         registerReceiver(screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
         // Android says this when Home or recent apps is opened some other way, such as by a gesture.
         registerReceiver(shut, IntentFilter("android.intent.action.CLOSE_SYSTEM_DIALOGS"), RECEIVER_EXPORTED)
@@ -165,6 +171,18 @@ class KeyService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit
 
+    /** The shade on screen, or else the one that would open: on a page of its own, or in this service's window. */
+    private val sheet get() = PullActivity.live?.shade ?: shade
+
+    /** The shade's window exists only while the shade is wanted there, and always goes in behind the bar. */
+    private fun layer() {
+        val want = Prefs.shade && !Prefs.shadePage
+        if (want == shade.there) return
+        if (!want) { shade.detach(); return }
+        if (up) { up = false; runCatching { wm.removeViewImmediate(bar) } }
+        shade.attach()
+    }
+
     private fun asleep() = !getSystemService(android.os.PowerManager::class.java).isInteractive
 
     /** Shows, moves or hides the bar to suit the moment. Safe to call at any time. */
@@ -185,7 +203,7 @@ class KeyService : AccessibilityService() {
         room = if (!covering) Insets.NONE else when (at) { Gravity.RIGHT -> Insets.of(0, 0, size, 0); Gravity.LEFT -> Insets.of(size, 0, 0, 0); else -> Insets.of(0, 0, 0, size) }
         val locked = asleep() || lockPage || getSystemService(KeyguardManager::class.java).isKeyguardLocked
         val hide = !covering || locked || (Prefs.aside && !m.windowInsets.isVisible(WindowInsets.Type.navigationBars()))
-        if (locked) shade.drop()
+        if (locked) sheet.drop()
         val stat = WindowInsets.Type.statusBars()
         edge(if (Prefs.shade && !locked && m.windowInsets.isVisible(stat)) m.windowInsets.getInsetsIgnoringVisibility(stat).top else 0)
         main.removeCallbacks(look)
@@ -212,19 +230,27 @@ class KeyService : AccessibilityService() {
 
     @SuppressLint("ClickableViewAccessibility")
     private val pull = object : View.OnTouchListener {
-        var y0 = 0f; var x0 = 0f; var going = false; var speed: android.view.VelocityTracker? = null
+        var y0 = 0f; var x0 = 0f; var going = false; var sent = false; var speed: android.view.VelocityTracker? = null
+        /** A pull from the right-hand third opens all the controls. */
+        private fun right() = x0 > resources.displayMetrics.widthPixels * 0.66f
+        /** The page can't follow the finger, so it opens once the pull is clearly meant. */
+        private fun send() { if (!sent) { sent = true; PullActivity.open(this@KeyService, right(), true) } }
         override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
             when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; going = false; speed = android.view.VelocityTracker.obtain() }
+                android.view.MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; going = false; sent = false; speed = android.view.VelocityTracker.obtain() }
                 android.view.MotionEvent.ACTION_MOVE -> {
-                    if (!going && !shade.showing && e.rawY - y0 > 8 * resources.displayMetrics.density) going = shade.grab(x0 > resources.displayMetrics.widthPixels * 0.66f)
+                    if (!going && !sheet.showing && !Prefs.shadePage && e.rawY - y0 > 8 * resources.displayMetrics.density) going = shade.grab(right())
                     if (going) shade.drag(e.rawY)
+                    // Over some screens, Start among them, Android never takes the swipe away, so don't wait for that.
+                    else if (Prefs.shadePage && !sheet.showing && e.rawY - y0 > 24 * resources.displayMetrics.density) send()
                 }
                 android.view.MotionEvent.ACTION_UP -> if (going) { speed?.computeCurrentVelocity(1000); shade.release(speed?.yVelocity ?: 0f) }
                 // Android hands any swipe from the top edge to its own shade after a short way. Finish the job without the finger.
                 android.view.MotionEvent.ACTION_CANCEL -> {
                     // On a quick flick that comes before this strip has even seen the finger move.
-                    if (!going && !shade.showing && edgeUp > 0 && e.rawY - y0 > 4 * resources.displayMetrics.density) going = shade.grab(x0 > resources.displayMetrics.widthPixels * 0.66f)
+                    if (!going && !sheet.showing && edgeUp > 0 && e.rawY - y0 > 4 * resources.displayMetrics.density) {
+                        if (Prefs.shadePage) send() else going = shade.grab(right())
+                    }
                     if (going) shade.takeOver()
                 }
             }
@@ -246,13 +272,13 @@ class KeyService : AccessibilityService() {
     }
 
     /** Something more important needs the screen, such as a call. */
-    fun clear() = shade.close()
+    fun clear() = sheet.close()
 
     fun press(k: BarKey) {
-        if (shade.showing) when (k) {
-            BarKey.BACK -> { shade.back(); return }
+        if (sheet.showing) when (k) {
+            BarKey.BACK -> { sheet.back(); return }
             BarKey.NOTICES, BarKey.QUICK -> Unit
-            else -> shade.close()
+            else -> sheet.close()
         }
         when (k) {
             BarKey.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
@@ -261,7 +287,7 @@ class KeyService : AccessibilityService() {
             BarKey.APPS -> open(HomeActivity.APPS)
             BarKey.RECENTS -> recents()
             BarKey.NOTICES -> shade()
-            BarKey.QUICK -> if (Prefs.shade) shade.toggle(true) else android(true)
+            BarKey.QUICK -> open(true)
             BarKey.SLEEP -> lock()
         }
     }
@@ -273,7 +299,12 @@ class KeyService : AccessibilityService() {
     fun shot() = performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
     fun hush() = performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
     /** Tessera's shade if the owner uses it, otherwise Android's. */
-    fun shade() { if (Prefs.shade) shade.toggle(false) else android(false) }
+    fun shade() = open(false)
+    private fun open(all: Boolean) = when {
+        !Prefs.shade -> { android(all); Unit }
+        Prefs.shadePage && !sheet.showing -> PullActivity.open(this, all)
+        else -> sheet.toggle(all)
+    }
     /** Android's own shade, or its quick settings. */
     fun android(quick: Boolean) = performGlobalAction(if (quick) GLOBAL_ACTION_QUICK_SETTINGS else GLOBAL_ACTION_NOTIFICATIONS)
 
@@ -307,6 +338,7 @@ class BarActivity : PageActivity() {
                 if (on) { Prefs.everywhere = !Prefs.everywhere; render() }
                 else { Prefs.everywhere = true; runCatching { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } }
             }
+            if (!on && Taskbar.guarded && Prefs.everywhere) text("Did the bar vanish from your apps by itself? Your phone's fraud protection turned \u201cTessera buttons\u201d off. Turn it on again, and keep Tessera's own notification shade off.", 14f, skin.accent, 2, PLAIN)
             if (!on) {
                 text("Android asks for this because the bar presses Back and Home for you. Tessera can't read your screen with it. Some banking apps won't open while any accessibility switch is on.", 14f, skin.dim, 2, PLAIN)
                 action("does it say \u201crestricted setting\u201d?", "open app info, tap the three dots at the top, then \u201cAllow restricted settings\u201d. Only do this for apps you trust") { Defaults.info(this) }

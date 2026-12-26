@@ -1,0 +1,8 @@
+Tessera includes material from other projects.
+
+app/src/main/assets/words.txt
+    English words and how common they are, taken from the dictionary main_en.dict of LatinIME,
+    the Android Open Source Project's keyboard. Shortened and rearranged by tools/make_words.py.
+    Copyright (c) 2008, The Android Open Source Project
+    Licensed under the Apache License, Version 2.0. You may obtain a copy of the License at
+    http://www.apache.org/licenses/LICENSE-2.0

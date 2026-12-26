@@ -616,12 +616,16 @@ class StartView(ctx: Context, val skin: Skin, private val page: ScrollView) : Vi
 
     private val beat = object : Runnable {
         override fun run() {
-            if (editing == null && down == null && !away) onScreen().filter { it.canAnimate }.randomOrNull()?.tick()
+            if (editing == null && down == null && !away) {
+                val (photos, others) = onScreen().filter { it.canAnimate }.partition { it.rolls }
+                photos.forEach { it.tick() }
+                others.randomOrNull()?.tick()
+            }
             ui.postDelayed(this, 2400)
         }
     }
 
-    fun setAlive(on: Boolean) { ui.removeCallbacks(beat); if (on) ui.postDelayed(beat, 1800) }
+    fun setAlive(on: Boolean) { ui.removeCallbacks(beat); views.values.forEach { it.rest(!on) }; if (on) ui.postDelayed(beat, 1800) }
 
     override fun onDetachedFromWindow() { ui.removeCallbacksAndMessages(null); super.onDetachedFromWindow() }
 }

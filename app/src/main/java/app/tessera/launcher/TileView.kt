@@ -34,6 +34,12 @@ import java.util.Locale
 val LIGHT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
 val PLAIN: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
 
+/** The photos tile, in milliseconds: how long a picture takes to come in, and to scroll from top to bottom. */
+private const val ENTER = 800L
+private const val SCROLL = 6000L
+/** How much taller than the tile a picture has to be drawn, so that it can scroll. */
+private const val TALLER = 1.3f
+
 /** One tile. Draws its own faces (icon, counts and message, music, forecast, name) and flips between them. */
 class TileView(ctx: Context, private val host: StartView) : android.widget.FrameLayout(ctx) {
     private enum class Face { FRONT, NOTE, MEDIA, DAYS, NAME }
@@ -58,6 +64,9 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
 
     private var photo = 0
     private var slide = 1f
+    /** How far down its picture the photos tile has scrolled, from 0 at the top to 1 at the bottom. */
+    private var pan = if (ValueAnimator.areAnimatorsEnabled()) 0f else 0.38f
+    private var reel: ValueAnimator? = null
     private var anim: ValueAnimator? = null
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES; setWillNotDraw(false) }
@@ -109,21 +118,14 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
         if (isPerson && person != null) add(Face.NAME)
     }
 
-    val canAnimate get() = faces().size > 1 || (showsPeople && People.all.size > cells().size) || (showsPhotos && Live.photos.size > 1)
+    val canAnimate get() = faces().size > 1 || (showsPeople && People.all.size > cells().size) || (showsPhotos && ValueAnimator.areAnimatorsEnabled())
+    /** The photos tile keeps moving by itself instead of taking turns with the others. */
+    val rolls get() = showsPhotos
 
-    /** One beat of live-tile life: either turn over to the next face or slide in the next photo. */
+    /** One beat of live-tile life: turn over to the next face, or carry on with the photos. */
     fun tick() {
         if (anim?.isRunning == true) return
-        if (showsPhotos && Live.photos.size > 1) {
-            anim = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 700
-                interpolator = DecelerateInterpolator(2.4f)
-                addUpdateListener { slide = it.animatedValue as Float; invalidate() }
-                photo = (photo + 1) % Live.photos.size
-                start()
-            }
-            return
-        }
+        if (showsPhotos) { roll(); return }
         if (showsPeople) { turnOne(); return }
         val f = faces()
         if (f.size < 2) return
@@ -150,6 +152,36 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
     }
 
     fun settleNow() { anim?.end(); anim = null }
+
+    /**
+     * As on a Lumia: a picture taller than the tile scrolls slowly up, then the next one comes in from below and does
+     * the same. The very first starts where it stands. A lone picture scrolls up and back down.
+     */
+    private fun roll() {
+        if (reel?.isStarted == true) return
+        val many = Live.photos.size > 1
+        val next = many && pan > 0f
+        val from = if (!many && pan >= 1f) 1f else 0f
+        if (next) { photo = (photo + 1) % Live.photos.size; slide = 0f }
+        val enter = if (next) ENTER else 0L
+        val ease = DecelerateInterpolator(2.2f); val glide = android.view.animation.PathInterpolator(0.3f, 0.1f, 0.7f, 0.9f)
+        reel = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = enter + SCROLL
+            interpolator = null
+            addUpdateListener {
+                val t = it.animatedFraction * (enter + SCROLL)
+                slide = if (t >= enter) 1f else ease.getInterpolation(t / enter)
+                val p = glide.getInterpolation(((t - enter) / SCROLL).coerceIn(0f, 1f))
+                pan = if (from == 0f) p else 1f - p
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    /** Stops the photos where they are while Start is out of sight, and picks up from there. */
+    fun rest(still: Boolean) { reel?.let { if (still) it.pause() else it.resume() } }
+    override fun onDetachedFromWindow() { reel?.cancel(); reel = null; slide = 1f; super.onDetachedFromWindow() }
 
     /** The plate dips towards the finger. */
     fun press(x: Float, y: Float) {
@@ -459,8 +491,20 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
     private fun drawPhotos(c: Canvas, w: Float, h: Float) {
         val list = Live.photos
         val now = list[photo % list.size]
-        if (slide < 1f) cover(c, list[(photo - 1 + list.size) % list.size], w, h, -h * slide)
-        cover(c, now, w, h, h * (1 - slide))
+        if (slide < 1f) strip(c, list[(photo - 1 + list.size) % list.size], w, h, -h * slide, 1f)
+        strip(c, now, w, h, h * (1 - slide), pan)
+    }
+
+    /** Part of a picture, [at] of the way down it. Wide pictures are enlarged a little so that there is always some way to go. */
+    private fun strip(c: Canvas, b: Bitmap, w: Float, h: Float, dy: Float, at: Float) {
+        val k = maxOf(w / b.width, h * TALLER / b.height)
+        c.save()
+        c.clipRect(0f, dy, w, dy + h)
+        // Moving the canvas instead of cutting out whole pixels keeps a slow scroll smooth.
+        c.translate((w - b.width * k) / 2, dy - (b.height * k - h) * at)
+        c.scale(k, k)
+        c.drawBitmap(b, 0f, 0f, img)
+        c.restore()
     }
 
     private fun cover(c: Canvas, b: Bitmap, w: Float, h: Float, dy: Float) {
