@@ -17,6 +17,7 @@ import kotlin.math.abs
 /** [mono] glyphs are drawn as a flat silhouette; the rest keep their colours. [color] is the app's own hue. */
 class Glyph(val bmp: Bitmap, val mono: Boolean, val color: Int)
 
+/** Turns app icons into tile glyphs off the main thread and keeps them in memory until the app changes. */
 object IconStore {
     private const val S = 192
     private val cache = ConcurrentHashMap<String, Glyph>()

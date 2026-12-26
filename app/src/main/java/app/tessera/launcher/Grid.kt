@@ -92,6 +92,10 @@ object Grid {
     /** Every app on Start, including the ones inside folders. */
     fun apps(tiles: List<Tile>) = tiles.flatMap { if (it.isFolder) it.kids else listOf(it) }
 
+    /** Hands a tile over to another app without moving it. */
+    fun swap(tiles: List<Tile>, old: String, new: String): List<Tile> =
+        tiles.map { t -> if (t.key == old) t.copy(key = new) else if (t.kids.any { it.key == old }) t.copy(kids = swap(t.kids, old, new)) else t }
+
     /** Removes a tile wherever it lives. */
     fun without(tiles: List<Tile>, key: String, cols: Int) = tidy(lift(tiles, key), cols)
 

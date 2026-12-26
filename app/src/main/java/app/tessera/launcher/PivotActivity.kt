@@ -32,6 +32,8 @@ abstract class PivotActivity : Activity() {
     abstract val over: String
     abstract fun pages(): List<Pair<String, View>>
     open fun onInsets(bottom: Int) = Unit
+    /** A strip of buttons under the pages, for those that have one. */
+    open fun bar(): AppBar? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -71,6 +73,7 @@ abstract class PivotActivity : Activity() {
             })
             currentItem = at
         }
+        val tools = bar()
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(skin.bg)
@@ -82,14 +85,30 @@ abstract class PivotActivity : Activity() {
                 addView(strip)
             }, LinearLayout.LayoutParams(-1, px(66)))
             addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
+            if (tools != null) addView(tools, LinearLayout.LayoutParams(-1, -2))
             setOnApplyWindowInsetsListener { v, i ->
                 val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(0, b.top, 0, 0); bottomInset = b.bottom; onInsets(b.bottom)
+                v.setPadding(0, b.top, 0, 0)
+                val low = if (tools == null) b.bottom else 0.also { tools.setPadding(0, 0, 0, b.bottom) }
+                bottomInset = low; onInsets(low)
                 WindowInsets.CONSUMED
             }
         }
         setContentView(withButtons(col))
         col.post { heads.forEachIndexed { i, h -> h.alpha = if (i == pager.currentItem) 1f else 0.32f }; strip.translationX = -(heads.getOrNull(pager.currentItem)?.left ?: 0).toFloat() }
+    }
+
+    /** A line of advice above a page that already works. */
+    protected fun under(advice: String, page: View, tap: () -> Unit): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(TextView(context).apply { text = advice; textSize = 16f; typeface = PLAIN; setTextColor(skin.accent); setPadding(px(20), px(10), px(20), px(10)); dips(); setOnClickListener { tap() } })
+        denied()?.let { addView(it.apply { setPadding(px(20), 0, px(20), px(10)) }) }
+        addView(page, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    /** Android blocks apps from outside a store until the owner allows them by hand; this says how. */
+    protected fun denied(): View? = if (!Defaults.refused) null else TextView(this).apply {
+        text = Defaults.HOW; textSize = 16f; typeface = PLAIN; setTextColor(skin.fg); setPadding(0, px(6), 0, px(10)); dips(); setOnClickListener { Defaults.info(this@PivotActivity) }
     }
 
     /** Message with a button, for pages that still need a permission or have nothing in them. */
@@ -112,6 +131,7 @@ class FaceView(ctx: Context, private val square: Boolean = false, private val sh
     override fun onDraw(c: Canvas) { person?.let { FacePainter.draw(c, it, 0f, 0f, width.toFloat(), height.toFloat(), showName, resources.displayMetrics.density) } }
 }
 
+/** Draws a contact's photo or initials; shared by the People tile, lists and pinned contacts. */
 object FacePainter {
     private val fill = Paint()
     private val img = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)

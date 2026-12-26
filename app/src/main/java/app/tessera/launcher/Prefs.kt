@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** A named accent colour. */
 class Accent(val name: String, val color: Int)
 
 /** Tessera's own palette; every shade is dark enough to carry white text. */
@@ -18,6 +19,7 @@ val ACCENTS = listOf(
     "clay" to "#A8694A", "pine" to "#2F6B57", "slate" to "#5B6B7C", "graphite" to "#4A4A54",
 ).map { Accent(it.first, Color.parseColor(it.second)) }
 
+/** The colours of a page: dark or light, plus the accent. */
 class Skin(dark: Boolean, val accent: Int) {
     val isDark = dark
     val bg = if (dark) Color.BLACK else Color.parseColor("#F4F3F1")
@@ -27,6 +29,7 @@ class Skin(dark: Boolean, val accent: Int) {
     val faint = if (dark) Color.parseColor("#2C2C33") else Color.parseColor("#D9D8D5")
 }
 
+/** Every setting, the Start layout, and backup and restore. Stored on the phone in one preferences file. */
 object Prefs {
     private lateinit var sp: SharedPreferences
     private lateinit var dir: File
@@ -44,6 +47,7 @@ object Prefs {
     private fun put(block: SharedPreferences.Editor.() -> Unit) {
         sp.edit().apply(block).apply()
         revision++
+        Taskbar.changed()
     }
 
     var dark: Boolean
@@ -81,6 +85,15 @@ object Prefs {
         get() = sp.getStringSet("hidden", null).orEmpty().toSet()
         set(v) = put { putStringSet("hidden", v) }
 
+    /** Jobs Tessera's own tiles have already taken over on Start, so a tile the owner moves or removes stays that way. */
+    var adopted: Set<String>
+        get() = sp.getStringSet("adopted", null).orEmpty().toSet()
+        set(v) = sp.edit().putStringSet("adopted", v).apply()
+
+    /** Words typed to someone but not sent yet. */
+    fun draft(to: String): String = sp.getString("draft:$to", null).orEmpty()
+    fun draft(to: String, words: String) { if (words != draft(to)) sp.edit().apply { if (words.isBlank()) remove("draft:$to") else putString("draft:$to", words) }.apply() }
+
     var setupDone: Boolean
         get() = sp.getBoolean("setupDone", false)
         set(v) = put { putBoolean("setupDone", v) }
@@ -89,15 +102,40 @@ object Prefs {
     var buttons: Boolean
         get() = sp.getBoolean("buttons", true)
         set(v) = put { putBoolean("buttons", v) }
+    /** The same bar in front of other apps too, once the owner has allowed it. */
+    var everywhere: Boolean
+        get() = sp.getBoolean("everywhere", true)
+        set(v) = put { putBoolean("everywhere", v) }
+    /** Hide that bar while a video or game fills the screen. */
+    var aside: Boolean
+        get() = sp.getBoolean("aside", false)
+        set(v) = put { putBoolean("aside", v) }
+    /** Tessera's notification shade in place of Android's, once the owner has allowed it. */
+    var shade: Boolean
+        get() = sp.getBoolean("shade", true)
+        set(v) = put { putBoolean("shade", v) }
+    var controls: List<Control>
+        get() = Control.read(sp.getString("controls", null))
+        set(v) = put { putString("controls", Control.write(v)) }
+    var barKeys: List<BarKey>
+        get() = BarKey.read(sp.getString("barKeys", null))
+        set(v) = put { putString("barKeys", BarKey.write(v)) }
+    var barSize: Int
+        get() = sp.getInt("barSize", 1).coerceIn(Taskbar.SIZES.indices)
+        set(v) = put { putInt("barSize", v) }
+    var barColour: Int
+        get() = sp.getInt("barColour", 0).coerceIn(Taskbar.COLOURS.indices)
+        set(v) = put { putInt("barColour", v) }
 
     // ---- backup ----
 
-    private val FLAGS = listOf("dark", "ownColors", "liveCalendar", "livePhotos", "photoFavourites", "lockScreen", "lockEvent", "buttons", "fahrenheit")
+    private val FLAGS = listOf("dark", "ownColors", "liveCalendar", "livePhotos", "photoFavourites", "lockScreen", "lockEvent", "buttons", "everywhere", "aside", "shade", "fahrenheit")
 
     /** Everything worth keeping. Widgets are left out: their ids mean nothing on another phone. */
     fun export(): String = JSONObject().put("tessera", 1).put("accent", accent).put("cols", cols).apply {
         for (f in FLAGS) if (sp.contains(f)) put(f, sp.getBoolean(f, false))
         put("hidden", JSONArray(hidden.toList()))
+        put("controls", Control.write(controls)); put("barKeys", BarKey.write(barKeys)); put("barSize", barSize); put("barColour", barColour)
         weatherPlace?.let { put("weatherPlace", it) }
         tiles?.let { put("tiles", write(it.filterNot(Tile::isWidget))) }
     }.toString(2)
@@ -115,6 +153,11 @@ object Prefs {
         put {
             putInt("accent", shade); putInt("cols", columns); putStringSet("hidden", away)
             flags.forEach { (k, v) -> putBoolean(k, v) }
+            // Backups from before 1.4 say nothing about the taskbar or the controls, so those stay as they are.
+            if (o.has("controls")) putString("controls", Control.write(Control.read(o.getString("controls"))))
+            if (o.has("barKeys")) putString("barKeys", BarKey.write(BarKey.read(o.getString("barKeys"))))
+            if (o.has("barSize")) putInt("barSize", o.getInt("barSize"))
+            if (o.has("barColour")) putInt("barColour", o.getInt("barColour"))
             putString("weatherPlace", place); remove("weatherCache"); putBoolean("setupDone", true)
             putString("tiles", layout?.let { write(it).toString() })
         }

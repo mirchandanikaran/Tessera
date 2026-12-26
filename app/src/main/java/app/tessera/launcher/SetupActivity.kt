@@ -27,7 +27,7 @@ class SetupActivity : PageActivity() {
                 heading("TESSERA", "live tiles")
                 text("Switch on what your tiles may show. It's all read on this phone and never sent anywhere.", 20f, skin.dim, 10)
                 permitted("people", "faces and favourites", "needs contacts access", true, People.allowed(this), arrayOf(Manifest.permission.READ_CONTACTS), 3) { }
-                permitted("photos", "on your photos tile", "needs photo access", Prefs.livePhotos, Live.canReadPhotos(this), Live.photoPermissions(), 2) { Prefs.livePhotos = it }
+                permitted("photos", "from your camera folder, on your photos tile", "needs photo access", Prefs.livePhotos, Live.canReadPhotos(this), Live.photoPermissions(), 2) { Prefs.livePhotos = it }
                 permitted("next event", "on your calendar tile", "needs calendar access", Prefs.liveCalendar, Live.canReadCalendar(this), arrayOf(Manifest.permission.READ_CALENDAR), 1) { Prefs.liveCalendar = it }
                 button("next") { go(2) }
             }

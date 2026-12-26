@@ -77,7 +77,8 @@ class LockActivity : Activity() {
         AppRepo.listeners += onLive
     }
 
-    override fun onStart() { super.onStart(); handing = false; lock.settle(false); lock.refresh() }
+    override fun onStop() { KeyService.lockPage = false; super.onStop() }
+    override fun onStart() { super.onStart(); KeyService.lockPage = true; handing = false; lock.settle(false); lock.refresh() }
 
     override fun onNewIntent(i: Intent?) { super.onNewIntent(i); handing = false; lock.settle(false); lock.refresh() }
 
@@ -114,7 +115,7 @@ class LockActivity : Activity() {
     companion object {
         /** Called as the screen goes dark, so the cover is already in place when it lights up again. */
         fun cover(c: Context) {
-            if (!Prefs.lockScreen) return
+            if (!Prefs.lockScreen || Calls.all.isNotEmpty()) return
             if (!c.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)) return
             if (c.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) return // on a call
             Trouble.guard("lock screen", Unit) { open(c) }
@@ -126,6 +127,7 @@ class LockActivity : Activity() {
     }
 }
 
+/** The cover itself: clock, date, next event, counts and music, lifted away by a swipe up. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class LockView(ctx: Context, private val onOpen: () -> Unit) : FrameLayout(ctx) {
     private val dp = resources.displayMetrics.density
@@ -169,7 +171,7 @@ private class LockView(ctx: Context, private val onOpen: () -> Unit) : FrameLayo
         playPause.contentDescription = if (t?.playing == true) "Pause" else "Play"
         face.load()
         val f = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(Date())
-        contentDescription = "Locked. ${DateFormat.getTimeFormat(context).format(Date())}, $f. Swipe up to unlock."
+        contentDescription = "Locked. ${Stamp.time(System.currentTimeMillis())}, $f. Swipe up to unlock."
     }
 
     fun settle(animate: Boolean) {
@@ -233,9 +235,8 @@ private class LockView(ctx: Context, private val onOpen: () -> Unit) : FrameLayo
 
         fun load() {
             val allowed = runCatching { Settings.Secure.getInt(context.contentResolver, "lock_screen_show_notifications", 1) == 1 }.getOrDefault(true)
-            counts = if (!allowed) emptyList() else Live.notes.entries.sortedByDescending { it.value.count }.mapNotNull { (k, n) ->
-                AppRepo.apps.firstOrNull { Live.noteKey(it.pkg, it.serial) == k }?.let { it to n.count }
-            }.take(5)
+            counts = if (!allowed) emptyList() else AppRepo.apps.distinctBy { if (it.ours) it.key else Live.noteKey(it.pkg, it.serial) }
+                .mapNotNull { a -> Live.noteFor(a)?.let { a to it.count } }.sortedByDescending { it.second }.take(5)
             counts.forEach { (a, _) -> IconStore.load(context, a) { invalidate() } }
             invalidate()
         }
@@ -278,7 +279,7 @@ private class LockView(ctx: Context, private val onOpen: () -> Unit) : FrameLayo
             val e = Live.event
             if (Prefs.lockEvent && e != null) {
                 small.textSize = 17 * dp
-                val time = if (e.allDay) "all day" else DateFormat.getTimeFormat(context).format(Date(e.begin))
+                val time = if (e.allDay) "all day" else Stamp.time(e.begin)
                 c.drawText(cut(listOf(time, e.place).filter(String::isNotBlank).joinToString("  "), small, w - 2 * x), x, y, small); y -= 24 * dp
                 c.drawText(cut(e.title, small, w - 2 * x), x, y, small); y -= 42 * dp
             }
@@ -287,7 +288,7 @@ private class LockView(ctx: Context, private val onOpen: () -> Unit) : FrameLayo
             c.drawText(DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMMM"), now).toString(), x, y, big); y -= 42 * dp
             c.drawText(SimpleDateFormat("EEEE", Locale.getDefault()).format(now), x, y, big); y -= 52 * dp
             big.textSize = 104 * dp
-            c.drawText(SimpleDateFormat(if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm", Locale.getDefault()).format(now), x - 5 * dp, y, big)
+            c.drawText(Stamp.time(System.currentTimeMillis()), x - 5 * dp, y, big)
         }
 
         private fun cut(s: String, p: TextPaint, w: Float) = TextUtils.ellipsize(s, p, w, TextUtils.TruncateAt.END).toString()

@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.roundToInt
 
+/** The forecast page, and choosing a city. */
 class WeatherActivity : PageActivity() {
     private var choosing = false
     private var failed = false
@@ -49,7 +50,7 @@ class WeatherActivity : PageActivity() {
             f.hours.filter { it.time > System.currentTimeMillis() - 3600_000 }.forEach { h ->
                 row.addView(LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    addView(cell(Weather.clock(f, if (android.text.format.DateFormat.is24HourFormat(context)) "HH" else "h a", h.time), 14f, skin.dim))
+                    addView(cell(Weather.clock(f, "HH:mm", h.time), 14f, skin.dim))
                     addView(icon(Weather.glyph(h.code, h.isDay)), LinearLayout.LayoutParams(px(32), px(32)).apply { setMargins(0, px(8), 0, px(8)) })
                     addView(cell(Weather.temp(h.temp), 19f, skin.fg))
                 }, LinearLayout.LayoutParams(px(66), -2))
@@ -66,7 +67,7 @@ class WeatherActivity : PageActivity() {
                 line.addView(cell(Weather.temp(d.lo), 21f, skin.dim).apply { gravity = Gravity.END }, LinearLayout.LayoutParams(px(48), -2))
                 body.addView(line)
             }
-            text((Weather.age(f)?.let { "This forecast is $it. " } ?: "Updated ${android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(f.fetched))}. ") +
+            text((Weather.age(f)?.let { "This forecast is $it. " } ?: "Updated ${Stamp.time(f.fetched)}. ") +
                 "Weather data by Open-Meteo.com", 14f, skin.dim, 18, PLAIN).setOnClickListener {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://open-meteo.com/"))) }
             }

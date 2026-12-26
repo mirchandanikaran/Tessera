@@ -1,6 +1,8 @@
 package app.tessera.launcher
 
+/** What a key does. */
 enum class KeyKind { CHAR, SHIFT, DELETE, PAGE, SPACE, ENTER }
+/** The pages of the keyboard. */
 enum class Board { LETTERS, SYMBOLS, MORE, PAD, EMOJI }
 
 /** One key. [goes] is the board a PAGE key switches to; [alts] are offered when the key is held. */

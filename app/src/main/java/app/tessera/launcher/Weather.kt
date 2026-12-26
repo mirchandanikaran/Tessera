@@ -14,9 +14,13 @@ import java.util.TimeZone
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
+/** The city the forecast is for. */
 class Place(val name: String, val region: String, val lat: Double, val lon: Double)
+/** The forecast for one hour. [code] is a WMO weather code. */
 class Hour(val time: Long, val temp: Double, val code: Int, val isDay: Boolean)
+/** The forecast for one day, with the chance of rain in percent. */
 class Day(val time: Long, val code: Int, val hi: Double, val lo: Double, val rain: Int)
+/** Everything one download brings. */
 class Forecast(
     val place: String, val zone: String, val fetched: Long,
     val temp: Double, val feels: Double, val humidity: Int, val wind: Double, val code: Int, val isDay: Boolean,
@@ -43,6 +47,7 @@ object Weather {
     fun refresh(force: Boolean = false, done: (Boolean) -> Unit = {}) {
         val p = place
         if (p == null) { now = null; done(false); return }
+        if (now?.let { it.place != p.name } == true) forget() // another city was chosen or restored
         if (now == null) now = Prefs.weatherCache?.let { runCatching { parse(JSONObject(it)) }.getOrNull() }
         val t = System.currentTimeMillis()
         val fresh = now?.let { t - it.fetched < 30 * 60_000L } == true

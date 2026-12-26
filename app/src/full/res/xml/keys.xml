@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Presses system buttons only: it listens to no events and cannot read the screen. -->
+<!-- Presses system buttons and shows the button bar and shade: it listens to no events and cannot read the screen. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="false"

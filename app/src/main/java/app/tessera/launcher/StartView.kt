@@ -62,6 +62,7 @@ class StartPage(ctx: Context, skin: Skin) : ScrollView(ctx) {
     }
 }
 
+/** The tiles: laying them out by [Grid]'s rules, dragging, resizing, folders, and turning them over. [Prefs] keeps the result. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class StartView(ctx: Context, val skin: Skin, private val page: ScrollView) : ViewGroup(ctx) {
     var cell = 0f

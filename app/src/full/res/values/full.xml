@@ -1,5 +1,8 @@
 <resources>
+    <string name="phone_name">Phone</string>
+    <string name="messages_name">Messages</string>
+    <string name="keypad_name">Keypad</string>
     <string name="listener_name">Tessera live tiles</string>
     <string name="keys_name">Tessera buttons</string>
-    <string name="keys_about">Lets Tessera turn the screen off when you double-tap an empty part of Start, and open recent apps when you hold its back button. It can\'t see what is on your screen.</string>
+    <string name="keys_about">Lets Tessera keep its back, Start and search bar on screen in every app, show its own notification shade when you swipe down from the top, open recent apps when you hold back, and turn the screen off when you double-tap an empty part of Start. It can\'t see what is on your screen.</string>
 </resources>

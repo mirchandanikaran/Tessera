@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
+import android.provider.ContactsContract.PhoneLookup
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.absoluteValue
@@ -29,6 +30,9 @@ class Person(val lookup: String, val id: Long, val name: String, val starred: Bo
     val color get() = ACCENTS[(lookup.hashCode().absoluteValue) % ACCENTS.size].color
 }
 
+/** One phone number of one person. */
+class Line(val person: Person, val number: String, val kind: String)
+
 /** Reads contacts on the phone. Nothing here is stored or sent. */
 object People {
     private val main = Handler(Looper.getMainLooper())
@@ -40,6 +44,10 @@ object People {
     private var byKey: Map<String, Person> = emptyMap()
     var loaded = false
         private set
+    /** Every number, for the dialler and messages. Only the full build has those. */
+    var lines: List<Line> = emptyList()
+        private set
+    private var byNumber: Map<String, Line> = emptyMap()
     val listeners = LinkedHashSet<() -> Unit>()
 
     fun allowed(c: Context) = c.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
@@ -48,7 +56,8 @@ object People {
 
     fun load(context: Context) {
         val c = context.applicationContext
-        if (!allowed(c)) { if (loaded) publish(emptyList(), false); return }
+        country = runCatching { c.getSystemService(android.telephony.TelephonyManager::class.java).run { networkCountryIso.ifBlank { simCountryIso } } }.getOrNull().orEmpty().ifBlank { java.util.Locale.getDefault().country }.uppercase()
+        if (!allowed(c)) { if (loaded) publish(emptyList(), emptyList(), false); return }
         worker.execute {
             val list = Trouble.guard("contacts", emptyList<Person>()) {
                 val out = ArrayList<Person>()
@@ -64,12 +73,47 @@ object People {
                 }
                 out
             }
-            main.post { publish(list, true) }
+            val numbers = if (BuildConfig.FULL) Trouble.guard("phone numbers", emptyList<Line>()) { lines(c, list) } else emptyList()
+            main.post { publish(list, numbers, true) }
         }
     }
 
-    private fun publish(list: List<Person>, ok: Boolean) {
+    private fun lines(c: Context, list: List<Person>): List<Line> {
+        val who = list.associateBy { it.lookup }
+        val out = LinkedHashMap<String, Line>()
+        c.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.LOOKUP_KEY, Phone.NUMBER, Phone.TYPE, Phone.LABEL), null, null, "${Phone.SORT_KEY_PRIMARY} ASC, ${Phone.IS_SUPER_PRIMARY} DESC, ${Phone.IS_PRIMARY} DESC")?.use {
+            while (it.moveToNext()) {
+                val p = who[it.getString(0) ?: continue] ?: continue
+                val n = it.getString(1) ?: continue
+                out.putIfAbsent(p.key + Num.key(n), Line(p, n, kind(c, it.getInt(2), it.getString(3))))
+            }
+        }
+        return out.values.toList()
+    }
+
+    /** "mobile", "work"; nothing for a label Android would only call "custom". */
+    private fun kind(c: Context, type: Int, label: String?) =
+        if (type == Phone.TYPE_CUSTOM && label.orEmpty().trim().lowercase() in setOf("", "custom")) ""
+        else Phone.getTypeLabel(c.resources, type, label).toString().lowercase()
+
+    /** Whose number this is, if it's anyone's. */
+    fun who(number: String): Line? = Num.key(number).takeIf { it.isNotEmpty() }?.let(byNumber::get)
+
+    /** The same, straight from Android, for when a text arrives before contacts have loaded. Not for the main thread. */
+    fun find(c: Context, number: String): Person? = who(number)?.person ?: if (!allowed(c) || !Num.canReply(number)) null else runCatching {
+        c.contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup.LOOKUP_KEY, PhoneLookup.CONTACT_ID, PhoneLookup.DISPLAY_NAME, PhoneLookup.STARRED, PhoneLookup.PHOTO_THUMBNAIL_URI), null, null, null)?.use {
+            if (it.moveToFirst()) Person(it.getString(0), it.getLong(1), it.getString(2) ?: number, it.getInt(3) == 1, it.getString(4)) else null
+        }
+    }.getOrNull()
+
+    /** A number spaced the way it's written where the phone is. */
+    fun pretty(number: String): String =
+        if (!Num.canReply(number)) number else runCatching { android.telephony.PhoneNumberUtils.formatNumber(number, country) }.getOrNull() ?: number
+    private var country = "US"
+
+    private fun publish(list: List<Person>, numbers: List<Line>, ok: Boolean) {
         all = list; byKey = list.associateBy { it.key }; loaded = ok
+        lines = numbers; byNumber = HashMap<String, Line>().apply { for (l in numbers) putIfAbsent(Num.key(l.number), l) }
         listeners.toList().forEach { it() }
     }
 
@@ -100,9 +144,7 @@ object People {
                 c.contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.TYPE, Phone.LABEL, Phone.NORMALIZED_NUMBER), "${Phone.LOOKUP_KEY}=?", arrayOf(p.lookup), null)?.use {
                     while (it.moveToNext()) {
                         val n = it.getString(0) ?: continue
-                        out.putIfAbsent(it.getString(3) ?: n.filter(Char::isDigit), n to
-                            if (it.getInt(1) == Phone.TYPE_CUSTOM && it.getString(2).orEmpty().trim().lowercase() in setOf("", "custom")) "" // Android would call this one "custom"
-                            else Phone.getTypeLabel(c.resources, it.getInt(1), it.getString(2)).toString().lowercase())
+                        out.putIfAbsent(it.getString(3) ?: n.filter(Char::isDigit), n to kind(c, it.getInt(1), it.getString(2)))
                     }
                 }
             }
@@ -112,7 +154,8 @@ object People {
 
     /** Opens the dialler with the number filled in; the call itself is always the owner's tap. */
     fun dial(c: Context, number: String) = open(c, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
-    fun text(c: Context, number: String) = open(c, Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
+    /** Opens a conversation, in Tessera if it is the SMS app and in whichever app is otherwise. */
+    fun text(c: Context, number: String) = open(c, if (Defaults.texts(c)) Intent(c, ChatActivity::class.java).putExtra("number", number) else Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
     fun card(c: Context, p: Person) = open(c, Intent(Intent.ACTION_VIEW, p.uri))
 
     private fun open(c: Context, i: Intent) { runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

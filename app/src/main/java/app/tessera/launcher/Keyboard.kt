@@ -208,7 +208,7 @@ private class KeysView(private val ime: Keyboard) : View(ime) {
         val m = ime.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics
         // Many phones also draw "hide" and "switch keyboard" icons there, which make the area taller than the gesture line.
         val icons = rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())?.bottom ?: 0
-        val nav = maxOf(icons, m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom)
+        val nav = maxOf(icons, m.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom, KeyService.low)
         val at = IntArray(2); getLocationOnScreen(at)
         val b = (at[1] + height - (m.bounds.bottom - nav)).coerceIn(0, nav)
         if (b != low) { low = b; requestLayout() }

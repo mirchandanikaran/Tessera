@@ -109,7 +109,7 @@ class PersonActivity : PageActivity() {
             heading("PEOPLE", p.name)
             body.addView(FaceView(this).apply { bind(p) }, LinearLayout.LayoutParams(px(170), px(170)).apply { topMargin = px(18); bottomMargin = px(14) })
             for ((n, kind) in numbers) {
-                action("call $kind".trim(), n) { People.dial(this, n) }
+                action("call $kind".trim(), n) { if (Defaults.phone(this)) Sims.call(this, skin, n) else People.dial(this, n) }
                 action("text $kind".trim(), n) { People.text(this, n) }
             }
             if (People.loaded && numbers.isEmpty()) text("No phone number saved.", 18f, skin.dim, 6)

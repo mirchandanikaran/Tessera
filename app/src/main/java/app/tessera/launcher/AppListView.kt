@@ -68,6 +68,7 @@ fun View.dips() = setOnTouchListener { v, e ->
     false
 }
 
+/** The A to Z list beside Start: letter headings that open the jump grid, search across names, and a web search row when nothing fits. */
 @SuppressLint("ViewConstructor")
 class AppListView(ctx: Context, private val skin: Skin) : FrameLayout(ctx) {
     private sealed interface Row {
@@ -342,8 +343,8 @@ class AppListView(ctx: Context, private val skin: Skin) : FrameLayout(ctx) {
                 is Row.Web -> (h.itemView as TextView).apply { text = "search the web for \u201c${r.q}\u201d"; setOnClickListener { web(r.q) } }
                 is Row.App -> (h.itemView as ViewGroup).apply {
                     (getChildAt(0) as PlateView).bind(r.a)
-                    (getChildAt(1) as TextView).text = r.a.label
-                    contentDescription = r.a.label
+                    (getChildAt(1) as TextView).text = r.a.listed
+                    contentDescription = r.a.listed
                     setOnClickListener { open(r.a, getChildAt(0)) }
                     setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); onHold(r.a); true }
                 }

@@ -10,6 +10,12 @@ import android.widget.Toast
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Canvas
+import kotlin.concurrent.thread
+import android.provider.MediaStore
+import android.os.Build
+import android.net.Uri
+import android.graphics.ImageDecoder
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -127,6 +133,21 @@ abstract class PageActivity : Activity() {
         body.addView(labels(title, sub).apply { setPadding(0, px(9), 0, px(9)); dips(); setOnClickListener { tap() } }, LinearLayout.LayoutParams(-1, -2))
     }
 
+    /** A row in a list the owner can put in order: up, down and take away. */
+    protected fun ordered(title: String, sub: String, i: Int, last: Int, goes: Boolean, move: (Int) -> Unit, remove: () -> Unit) = body.addView(LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, px(5), 0, px(5))
+        addView(labels(title, sub), LinearLayout.LayoutParams(0, -2, 1f))
+        fun tool(icon: Int, name: String, on: Boolean, tap: () -> Unit) = addView(android.widget.ImageView(context).apply {
+            setImageResource(icon); setColorFilter(skin.fg); alpha = if (on) 1f else 0.25f; contentDescription = name
+            setPadding(px(12), px(12), px(12), px(12)); isEnabled = on
+            if (on) { dips(); setOnClickListener { tap() } }
+        }, LinearLayout.LayoutParams(px(46), px(46)))
+        tool(R.drawable.g_up, "Move $title earlier", i > 0) { move(-1) }
+        tool(R.drawable.g_down, "Move $title later", i < last) { move(1) }
+        tool(R.drawable.g_close, "Remove $title", goes) { remove() }
+    }, LinearLayout.LayoutParams(-1, -2))
+
     protected fun button(s: String, gapTop: Int = 20, tap: () -> Unit) {
         body.addView(TextView(this).apply {
             text = s; textSize = 21f; typeface = LIGHT; setTextColor(Color.WHITE); setBackgroundColor(skin.accent)
@@ -155,6 +176,31 @@ abstract class PageActivity : Activity() {
         toggle(title, if (active) on else if (granted) "off" else off, active) {
             set(!active)
             if (!active && !granted) requestPermissions(perms, code) else render()
+        }
+    }
+
+    // ---- pictures ----
+
+    @Suppress("DEPRECATION")
+    protected fun pickPhoto(code: Int) {
+        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
+        else Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        runCatching { startActivityForResult(i, code) }.onFailure { say("No photo picker found") }
+    }
+
+    protected fun saveStartIcon(uri: Uri) = thread {
+        val ok = runCatching {
+            val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { d, info, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val k = maxOf(info.size.width, info.size.height) / 320f
+                if (k > 1f) d.setTargetSize((info.size.width / k).toInt().coerceAtLeast(1), (info.size.height / k).toInt().coerceAtLeast(1))
+            }.copy(Bitmap.Config.ARGB_8888, false)
+            Prefs.startIcon.outputStream().use { fitStartIcon(bmp).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }.isSuccess
+        runOnUiThread {
+            if (!ok) say("Couldn't read that picture")
+            Prefs.touch()
+            if (ok && !isDestroyed) render()
         }
     }
 

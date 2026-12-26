@@ -34,6 +34,7 @@ import java.util.Locale
 val LIGHT: Typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
 val PLAIN: Typeface = Typeface.create("sans-serif", Typeface.NORMAL)
 
+/** One tile. Draws its own faces (icon, counts and message, music, forecast, name) and flips between them. */
 class TileView(ctx: Context, private val host: StartView) : android.widget.FrameLayout(ctx) {
     private enum class Face { FRONT, NOTE, MEDIA, DAYS, NAME }
 
@@ -91,8 +92,8 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
 
     fun pullLive() {
         val a = app
-        note = if (tile.isFolder) kids.sumOf { Live.notes[Live.noteKey(it.pkg, it.serial)]?.count ?: 0 }.takeIf { it > 0 }?.let { Note(it, "", "") }
-        else a?.let { Live.notes[Live.noteKey(it.pkg, it.serial)] }
+        note = if (tile.isFolder) kids.sumOf { Live.noteFor(it)?.count ?: 0 }.takeIf { it > 0 }?.let { Note(it, "", "") }
+        else a?.let(Live::noteFor)
         media = a?.let { Live.playing[it.pkg] }
         if (face !in faces()) face = Face.FRONT
         contentDescription = listOfNotNull(if (tile.isFolder) "${tile.name}, folder with ${tile.kids.size} apps" else a?.label ?: tile.name, note?.let { "${it.count} new" }).joinToString(", ")
@@ -381,8 +382,7 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
 
     private fun drawClock(c: Canvas, w: Float, h: Float, unit: Float, pad: Float) {
         val now = Date()
-        val is24 = DateFormat.is24HourFormat(context)
-        val time = SimpleDateFormat(if (is24) "HH:mm" else "h:mm", Locale.getDefault()).format(now)
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
         light.textSize = if (tile.size == TileSize.WIDE) h * 0.56f else h * 0.36f
         val x = pad - light.textSize * 0.04f
         c.drawText(time, x, h * 0.56f, light)
@@ -392,7 +392,7 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
         if (tile.size == TileSize.WIDE) {
             c.drawText("$day, $date", pad, h - pad, plain)
             context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.let {
-                val s = "alarm " + SimpleDateFormat(if (is24) "EEE HH:mm" else "EEE h:mm a", Locale.getDefault()).format(Date(it.triggerTime))
+                val s = "alarm " + SimpleDateFormat("EEE HH:mm", Locale.getDefault()).format(Date(it.triggerTime))
                 c.drawText(s, w - pad - plain.measureText(s), h - pad, plain)
             }
         } else {
@@ -416,7 +416,7 @@ class TileView(ctx: Context, private val host: StartView) : android.widget.Frame
         val e = Live.event
         c.drawText(day, pad, h - pad, plain)
         if (e != null) {
-            val time = if (e.allDay) "all day" else DateFormat.getTimeFormat(context).format(Date(e.begin))
+            val time = if (e.allDay) "all day" else Stamp.time(e.begin)
             val textW = (w - 2 * pad).toInt()
             light.textSize = unit * 0.25f
             val t = para(e.title, light, textW, if (tile.size == TileSize.WIDE) 2 else 1)

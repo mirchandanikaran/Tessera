@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the full build has these two. Phones may refuse to install apps from outside a store that ask for them. -->
+<!-- Only the full build has these: notification access, two gestures, and Tessera's own Phone and Messages.
+     Phones may refuse to install apps from outside a store that ask for them. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Control panel: showing whether Wi-Fi and NFC are on, and changing brightness and rotation once the owner allows it. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+
     <application>
         <service
             android:name=".NotifService"
@@ -17,5 +40,79 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/keys" />
         </service>
+
+        <activity android:name=".ShadeActivity" android:exported="false" android:screenOrientation="portrait" />
+
+        <!-- Phone -->
+        <activity android:name=".PhoneActivity" android:taskAffinity="app.tessera.launcher.phone" android:clearTaskOnLaunch="true" android:exported="true" android:label="@string/phone_name" android:screenOrientation="portrait">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".KeypadActivity" android:taskAffinity="app.tessera.launcher.phone" android:exported="true" android:label="@string/keypad_name" android:launchMode="singleTop" android:screenOrientation="portrait">
+            <intent-filter><action android:name="android.intent.action.DIAL" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity>
+        <!-- Switched on only while Tessera is the phone app. Otherwise Android would start asking which app to use for every call link. -->
+        <activity-alias android:name=".CallLinks" android:targetActivity=".PhoneActivity" android:enabled="false" android:exported="true" android:label="@string/phone_name">
+            <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="vnd.android.cursor.dir/calls" /></intent-filter>
+            <intent-filter><action android:name="android.intent.action.CALL_BUTTON" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".TelLinks" android:targetActivity=".KeypadActivity" android:enabled="false" android:exported="true" android:label="@string/phone_name">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".CallerActivity" android:exported="false" android:launchMode="singleTop" android:screenOrientation="portrait" />
+        <activity
+            android:name=".CallActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:screenOrientation="portrait"
+            android:showWhenLocked="true"
+            android:taskAffinity=".call"
+            android:turnScreenOn="true" />
+        <service android:name=".CallService" android:exported="true" android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <intent-filter><action android:name="android.telecom.InCallService" /></intent-filter>
+        </service>
+        <receiver android:name=".CallReceiver" android:exported="false" />
+        <!-- Android hands the missed call notice to the phone app that has this; only the system may send it. -->
+        <receiver android:name=".MissedReceiver" android:exported="true" android:permission="android.permission.MODIFY_PHONE_STATE">
+            <intent-filter><action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" /></intent-filter>
+        </receiver>
+
+        <!-- Messages: Android asks an SMS app to have all four of these entry points. -->
+        <activity android:name=".MessagesActivity" android:taskAffinity="app.tessera.launcher.messages" android:clearTaskOnLaunch="true" android:exported="true" android:label="@string/messages_name" android:screenOrientation="portrait">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".ChatActivity" android:taskAffinity="app.tessera.launcher.messages" android:exported="true" android:label="@string/messages_name" android:launchMode="singleTop" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sms" /><data android:scheme="smsto" /><data android:scheme="mms" /><data android:scheme="mmsto" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".PickActivity" android:exported="false" android:screenOrientation="portrait" />
+        <receiver android:name=".SmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter><action android:name="android.provider.Telephony.SMS_DELIVER" /></intent-filter>
+        </receiver>
+        <receiver android:name=".MmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_WAP_PUSH">
+            <intent-filter><action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" /><data android:mimeType="application/vnd.wap.mms-message" /></intent-filter>
+        </receiver>
+        <service android:name=".RespondService" android:exported="true" android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" /><category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" /><data android:scheme="smsto" /><data android:scheme="mms" /><data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".SentReceiver" android:exported="false" />
+        <receiver android:name=".TextActionReceiver" android:exported="false" />
     </application>
 </manifest>

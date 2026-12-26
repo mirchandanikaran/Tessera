@@ -45,11 +45,16 @@ enum class Role(val glyph: Int, val preferGlyph: Boolean) {
     WEATHER(R.drawable.g_w_partly, true),
 }
 
-class AppEntry(val info: LauncherActivityInfo, val serial: Long, val label: String, val role: Role?) {
+/** One launchable app. [serial] is the profile it belongs to, so a cloned app counts as its own entry. [key] names it in layouts and backups. */
+class AppEntry(val info: LauncherActivityInfo, val serial: Long, val label: String, val role: Role?, twin: Boolean = false) {
+    /** Its name in the app list, where Tessera's Phone may sit right beside the phone's own. */
+    val listed = if (twin) "$label (Tessera)" else label
     val component: ComponentName = info.componentName
     val user: UserHandle = info.user
     val pkg: String = component.packageName
     val key = "${component.flattenToString()}#$serial"
+    /** One of Tessera's own pages, and not a copy of it in a cloned or work profile. */
+    val ours = pkg == BuildConfig.APPLICATION_ID && user == Process.myUserHandle()
 
     val section: Char = run {
         val c = Normalizer.normalize(label.trim().take(1), Normalizer.Form.NFD).firstOrNull()?.lowercaseChar() ?: '#'
@@ -63,6 +68,7 @@ class AppEntry(val info: LauncherActivityInfo, val serial: Long, val label: Stri
     companion object { const val OTHER = '\u2026' }
 }
 
+/** Every app on the phone, in every profile. Kept current by Android's own callbacks; [listeners] hear about each change on the main thread. */
 object AppRepo {
     private lateinit var ctx: Context
     private lateinit var launcher: LauncherApps
@@ -114,7 +120,10 @@ object AppRepo {
                         }.getOrNull()
                     }
                 }
-            }.distinctBy { it.key }.sortedWith { a, b ->
+            }.distinctBy { it.key }.let { all ->
+                val names = all.filter { it.pkg != ctx.packageName }.map { it.label.lowercase() }.toSet()
+                all.map { if (it.pkg == ctx.packageName && it.label.lowercase() in names) AppEntry(it.info, it.serial, it.label, it.role, twin = true) else it }
+            }.sortedWith { a, b ->
                 val s = rank(a.section).compareTo(rank(b.section))
                 if (s != 0) s else order.compare(a.label, b.label)
             }
@@ -148,6 +157,7 @@ object AppRepo {
         fun category(c: String) = Intent(Intent.ACTION_MAIN).addCategory(c)
         fun own(role: Role, page: Class<*>) { out[ComponentName(ctx, page).flattenToString()] = role }
         own(Role.WEATHER, WeatherActivity::class.java); own(Role.PEOPLE, PeopleActivity::class.java); own(Role.PHOTOS, PhotosActivity::class.java)
+        if (BuildConfig.FULL) { own(Role.PHONE, PhoneActivity::class.java); own(Role.MESSAGES, MessagesActivity::class.java) }
         out[ComponentName(ctx, SettingsActivity::class.java).flattenToString()] = Role.SETTINGS
         fun claim(role: Role, intent: Intent, builtIn: Boolean = false) = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList()).filter {
             !builtIn || it.activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
@@ -155,8 +165,8 @@ object AppRepo {
             out.putIfAbsent(ComponentName(it.activityInfo.packageName, it.activityInfo.name).flattenToString(), role)
             out.putIfAbsent(it.activityInfo.packageName, role)
         }
-        runCatching { ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()?.let { out[it] = Role.PHONE }
-        runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()?.let { out[it] = Role.MESSAGES }
+        runCatching { ctx.getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()?.takeIf { it != ctx.packageName }?.let { out[it] = Role.PHONE }
+        runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()?.takeIf { it != ctx.packageName }?.let { out[it] = Role.MESSAGES }
         // Social apps answer these three as well (Snapchat takes photos, Truecaller dials) and should keep their own icons.
         claim(Role.PHONE, Intent(Intent.ACTION_DIAL), builtIn = true)
         claim(Role.MESSAGES, category(Intent.CATEGORY_APP_MESSAGING), builtIn = true)
@@ -182,7 +192,7 @@ object AppRepo {
         fun role(r: Role, s: TileSize) {
             val fit = apps.filter { it.role == r && it.key !in taken }
             // Tessera's own people and photos pages have the richer tiles; everything else is the phone's app.
-            (fit.firstOrNull { (it.pkg == ctx.packageName) == (r in OWN) } ?: fit.firstOrNull())?.let { taken[it.key] = s }
+            (fit.firstOrNull { (it.pkg == ctx.packageName) == (r in OWN || (r == Role.PHONE && Defaults.phone(ctx)) || (r == Role.MESSAGES && Defaults.texts(ctx))) } ?: fit.firstOrNull())?.let { taken[it.key] = s }
         }
         fun pkg(p: String, s: TileSize) {
             apps.firstOrNull { it.pkg == p && it.key !in taken }?.let { taken[it.key] = s }
@@ -211,6 +221,17 @@ object AppRepo {
     }
 
     private val OWN = setOf(Role.WEATHER, Role.PEOPLE, Role.PHOTOS)
+
+    /** Puts Tessera's page for [role] where the phone's own app was on Start, or adds it. Returns false if there is no Start yet. */
+    fun adopt(role: Role): Boolean {
+        val mine = apps.firstOrNull { it.role == role && it.ours } ?: return false
+        val t = Prefs.tiles ?: return false
+        if (Grid.holds(t, mine.key)) return true
+        val old = Grid.apps(t).firstOrNull { x -> this[x.key]?.let { it.role == role && it.user == Process.myUserHandle() } == true }
+        Prefs.tiles = if (old != null) Grid.swap(t, old.key, mine.key) else Grid.add(t, mine.key, TileSize.MEDIUM, Prefs.cols)
+        Prefs.touch()
+        return true
+    }
 
     /** Puts one of Tessera's own live pages on Start, unless it is already there. */
     fun pin(role: Role, size: TileSize = TileSize.MEDIUM) {

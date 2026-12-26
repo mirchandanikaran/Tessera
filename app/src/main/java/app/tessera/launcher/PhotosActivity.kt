@@ -22,8 +22,10 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.util.concurrent.Executors
 
+/** A folder of pictures, with its newest as the cover. */
 class Album(val id: Long, val name: String, val cover: Uri, var count: Int)
 
+/** Finds pictures through Android's media store and loads small copies of them. Nothing is copied to disk. */
 object Photos {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -31,8 +33,12 @@ object Photos {
     private val cache = object : LruCache<Uri, Bitmap>(32 * 1024) { override fun sizeOf(k: Uri, v: Bitmap) = v.byteCount / 1024 }
     private val base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
 
-    fun query(c: Context, favourites: Boolean = false, album: Long? = null, limit: Int = Int.MAX_VALUE): List<Uri> {
-        val where = listOfNotNull(if (favourites) "${MediaStore.MediaColumns.IS_FAVORITE}=1" else null, album?.let { "${MediaStore.Images.Media.BUCKET_ID}=$it" })
+    /** Where Android's cameras save what they take, on the phone or on a memory card. */
+    private const val CAMERA = "DCIM/Camera/"
+
+    /** Newest first. [camera] keeps to pictures taken with the camera: no screenshots, downloads or other apps' pictures. */
+    fun query(c: Context, favourites: Boolean = false, album: Long? = null, limit: Int = Int.MAX_VALUE, camera: Boolean = false): List<Uri> {
+        val where = listOfNotNull(if (favourites) "${MediaStore.MediaColumns.IS_FAVORITE}=1" else null, album?.let { "${MediaStore.Images.Media.BUCKET_ID}=$it" }, if (camera) "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE '$CAMERA%'" else null)
         val out = ArrayList<Uri>()
         c.contentResolver.query(base, arrayOf(MediaStore.Images.Media._ID), where.joinToString(" AND ").ifEmpty { null }, null, "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use {
             while (it.moveToNext() && out.size < limit) out += ContentUris.withAppendedId(base, it.getLong(0))

@@ -17,6 +17,7 @@ class TesseraApp : Application() {
         Trouble.watch(this)
         Prefs.init(this)
         Widgets.init(this)
+        if (BuildConfig.FULL) { Texts.start(this); History.start(this) }
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) = LockActivity.cover(c)
         }, IntentFilter(Intent.ACTION_SCREEN_OFF))

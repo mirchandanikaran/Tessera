@@ -23,13 +23,14 @@ import android.widget.Toast
 import java.io.File
 import kotlin.concurrent.thread
 
+/** Tessera's settings. Opens the first-run setup the first time. */
 class SettingsActivity : PageActivity() {
     override fun onCreate(state: android.os.Bundle?) {
         super.onCreate(state)
         if (state == null && !Prefs.setupDone && Prefs.tiles == null && !isHome()) startActivity(Intent(this, SetupActivity::class.java))
     }
 
-    override fun onResume() { super.onResume(); render() }
+    override fun onResume() { super.onResume(); Defaults.sync(this); render() }
     // The keyboard picker floats over this page without pausing it.
     override fun onWindowFocusChanged(on: Boolean) { super.onWindowFocusChanged(on); if (on) scroll.postDelayed({ if (!isDestroyed) render() }, 250) }
 
@@ -64,11 +65,8 @@ class SettingsActivity : PageActivity() {
         }
         picture("start background", "showing through your tiles, tap to change", "choose a photo to show through your tiles", Prefs.backdrop, 11)
 
-        toggle("Lumia buttons", if (Prefs.buttons) "back, Start and search along the bottom of Tessera's screens" else "your phone's own buttons or gestures", Prefs.buttons) { Prefs.buttons = !Prefs.buttons; recreate() }
-        if (Prefs.buttons) {
-            action("start button picture", if (Prefs.startIcon.exists()) "your own picture, tap to change" else "choose your own; one with a clear background looks best") { pickPhoto(13) }
-            if (Prefs.startIcon.exists()) action("use Tessera's mark again", "") { Prefs.startIcon.delete(); Prefs.touch(); recreate() }
-        }
+        action("taskbar", if (!Prefs.buttons) "off; your phone's own buttons or gestures" else if (KeyService.covering) "in every app. Change its buttons, size and colour" else "on Tessera's pages. Keep it in every app, or change its buttons, size and colour") { startActivity(Intent(this, BarActivity::class.java)) }
+        if (BuildConfig.FULL) action("notification shade", if (KeyService.live != null && Prefs.shade) "Tessera's own, with a control panel. Choose what's in it" else "Tessera's own shade and control panel in place of Android's") { startActivity(Intent(this, ShadeActivity::class.java)) }
         action("add a widget", "any Android widget, as a tile on Start") { startActivity(Intent(this, WidgetsActivity::class.java)) }
         if (BuildConfig.FULL) toggle("extra gestures", "double-tap an empty part of Start to turn the screen off; hold Back for recent apps", KeyService.live != null) {
             runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -82,14 +80,24 @@ class SettingsActivity : PageActivity() {
             }
         } else text("Message counts and what's playing are in the full version, because some phones refuse to install apps that ask to read notifications.", 14f, skin.dim, 6, PLAIN)
         permitted("next event", "on your calendar tile", "needs calendar access", Prefs.liveCalendar, Live.canReadCalendar(this), arrayOf(Manifest.permission.READ_CALENDAR), 1) { Prefs.liveCalendar = it }
-        permitted("photos", "on your photos tile", "needs photo access", Prefs.livePhotos, Live.canReadPhotos(this), Live.photoPermissions(), 2) { Prefs.livePhotos = it }
+        permitted("photos", "from your camera folder, on your photos tile", "needs photo access", Prefs.livePhotos, Live.canReadPhotos(this), Live.photoPermissions(), 2) { Prefs.livePhotos = it }
         if (Prefs.livePhotos && Live.canReadPhotos(this))
-            toggle("favourites only", if (Prefs.photoFavourites) "the tile shows photos you've marked as favourites" else "the tile shows your newest photos", Prefs.photoFavourites) { Prefs.photoFavourites = !Prefs.photoFavourites; render() }
+            toggle("favourites only", if (Prefs.photoFavourites) "the tile shows camera photos you've marked as favourites" else "the tile shows the newest photos in your camera folder", Prefs.photoFavourites) { Prefs.photoFavourites = !Prefs.photoFavourites; render() }
         val people = People.allowed(this)
         action("people", if (people) "contacts are on; open the page to pin someone to Start" else "needs contacts access") {
             if (people) startActivity(Intent(this, PeopleActivity::class.java)) else requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), 3)
         }
         action("weather", Weather.place?.let { "${it.name}, tap to see the forecast" } ?: "choose your city") { startActivity(Intent(this, WeatherActivity::class.java)) }
+
+        section("phone and messages")
+        if (BuildConfig.FULL) {
+            val phone = Defaults.phone(this); val texts = Defaults.texts(this)
+            toggle("Tessera Phone", if (phone) "your phone app; tap to choose another" else "history, keypad and call screen. Call recording and spam warnings stay in your current phone app", phone) { if (phone) Defaults.list(this) else Defaults.ask(this, Defaults.PHONE, 30) }
+            toggle("Tessera Messages", if (texts) "your SMS app; tap to choose another" else "plain texts only. Picture messages and RCS chats need your current app", texts) { if (texts) Defaults.list(this) else Defaults.ask(this, Defaults.TEXTS, 31) }
+            if (Defaults.refused) action("did it say access was denied?", "open app info, tap the three dots at the top, then \u201cAllow restricted settings\u201d. Only do this for apps you trust") { Defaults.info(this) }
+            action("open Phone", "") { startActivity(Intent(this, PhoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            action("open Messages", "") { startActivity(Intent(this, MessagesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        } else text("Tessera's own Phone and Messages are in the full version, because some phones refuse to install apps that ask to read texts.", 14f, skin.dim, 6, PLAIN)
 
         section("keyboard")
         val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
@@ -118,7 +126,7 @@ class SettingsActivity : PageActivity() {
         }
 
         section("privacy")
-        text("Tessera goes online only for weather: it sends the city you type or picked to Open-Meteo. Your contacts, photos, calendar and notifications are read on this phone and never sent anywhere.", 15f, skin.dim, 6, PLAIN)
+        text("Tessera goes online only for weather: it sends the city you type or picked to Open-Meteo. Your contacts, photos, calendar, calls, texts and notifications are read on this phone and never sent anywhere.", 15f, skin.dim, 6, PLAIN)
 
         section("backup")
         action("save a backup", "your tiles, folders and settings as a file. It includes your city and the names of pinned contacts") {
@@ -154,16 +162,10 @@ class SettingsActivity : PageActivity() {
         runCatching { startActivity(detail) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) } }
     }
 
-    @Suppress("DEPRECATION")
-    private fun pickPhoto(code: Int) {
-        val i = if (Build.VERSION.SDK_INT >= 33) Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*")
-        else Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-        runCatching { startActivityForResult(i, code) }.onFailure { say("No photo picker found") }
-    }
-
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
+        if (code == 30 || code == 31) { Defaults.answered(this, if (code == 30) Defaults.PHONE else Defaults.TEXTS); render(); return }
         val uri = data?.data ?: return
         if (result != RESULT_OK) return
         if (code == 20) say(if (runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Prefs.export().toByteArray()) } }.isSuccess) "Backup saved" else "Couldn't write that file")
@@ -171,23 +173,7 @@ class SettingsActivity : PageActivity() {
             val ok = runCatching { Prefs.restore(contentResolver.openInputStream(uri)!!.use { it.readNBytes(2_000_000) }.decodeToString()) }.isSuccess
             say(if (ok) "Layout and settings restored" else "That isn't a Tessera backup. Nothing was changed.")
             if (ok) { Widgets.sweep(); render() }
-        } else if (code == 13) saveStartIcon(uri) else savePicture(uri, if (code == 12) Prefs.lockPhoto else Prefs.backdrop)
-    }
-
-    private fun saveStartIcon(uri: Uri) = thread {
-        val ok = runCatching {
-            val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { d, info, _ ->
-                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val k = maxOf(info.size.width, info.size.height) / 320f
-                if (k > 1f) d.setTargetSize((info.size.width / k).toInt().coerceAtLeast(1), (info.size.height / k).toInt().coerceAtLeast(1))
-            }.copy(Bitmap.Config.ARGB_8888, false)
-            Prefs.startIcon.outputStream().use { fitStartIcon(bmp).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }.isSuccess
-        runOnUiThread {
-            if (!ok) say("Couldn't read that picture")
-            Prefs.touch()
-            if (ok && !isDestroyed) recreate()
-        }
+        } else savePicture(uri, if (code == 12) Prefs.lockPhoto else Prefs.backdrop)
     }
 
     private fun savePicture(uri: Uri, to: File) = thread {
@@ -207,6 +193,7 @@ class SettingsActivity : PageActivity() {
 
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(code, p, r)
+        if (code == 90) return // asked after becoming the phone or SMS app; Android normally allows notices along with that
         val granted = when (code) { 1 -> Live.canReadCalendar(this); 2 -> Live.canReadPhotos(this); else -> People.allowed(this) }
         if (!granted) say("That's still off. You can allow it in App info, under Permissions.")
         else if (code == 3) { People.load(this); AppRepo.pin(Role.PEOPLE) }

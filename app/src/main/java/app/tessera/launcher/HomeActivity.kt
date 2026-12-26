@@ -43,6 +43,7 @@ fun android.widget.EditText.tint(accent: Int) {
     highlightColor = accent and 0x66FFFFFF
 }
 
+/** Slides between Start and the app list. [locked] holds it still while tiles are being arranged. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class HomePager(ctx: Context) : ViewPager(ctx) {
     var locked = false
@@ -50,6 +51,7 @@ private class HomePager(ctx: Context) : ViewPager(ctx) {
     override fun onTouchEvent(e: MotionEvent) = !locked && super.onTouchEvent(e)
 }
 
+/** The home screen: Start on the left, the app list on the right. Rebuilds itself when [Prefs.revision] has moved on. */
 class HomeActivity : Activity() {
     private lateinit var root: FrameLayout
     private lateinit var pager: HomePager
@@ -67,6 +69,7 @@ class HomeActivity : Activity() {
     private val onApps: () -> Unit = {
         syncTiles()
         list.rebuild()
+        Defaults.sync(this)
     }
     private val onPeople: () -> Unit = { page.start.rebind() }
     private val onLive: () -> Unit = { page.start.refreshLive() }
@@ -84,6 +87,7 @@ class HomeActivity : Activity() {
         if (state == null && !Prefs.setupDone && Prefs.tiles == null) startActivity(Intent(this, SetupActivity::class.java))
         Widgets.sweep()
         build()
+        if (state == null) root.post { turnTo(intent) }
         AppRepo.listeners += onApps
         Live.listeners += onLive
         People.listeners += onPeople
@@ -200,8 +204,17 @@ class HomeActivity : Activity() {
     /** Home pressed while already home: unwind everything back to the top of Start. */
     override fun onNewIntent(i: Intent?) {
         super.onNewIntent(i)
-        if (i?.action == Intent.ACTION_SEARCH) { toSearch(); return }
-        toStart()
+        if (!turnTo(i)) toStart()
+    }
+
+    /** The bar's search and app list buttons arrive here from other apps. */
+    private fun turnTo(i: Intent?): Boolean {
+        when (i?.action) {
+            Intent.ACTION_SEARCH -> toSearch()
+            APPS -> { closeSheet(); page.start.stopEditing(); page.start.closeFolder(); list.reset(); pager.setCurrentItem(1, !left) }
+            else -> return false
+        }
+        return true
     }
 
     private fun toSearch() {
@@ -259,6 +272,7 @@ class HomeActivity : Activity() {
 
     @SuppressLint("WrongConstant", "PrivateApi")
     private fun openShade() {
+        if (Prefs.shade) KeyService.live?.let { it.shade(); return }
         runCatching { Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(getSystemService("statusbar")) }
             .onFailure { KeyService.live?.shade() }
     }
@@ -310,4 +324,6 @@ class HomeActivity : Activity() {
     }
 
     private fun closeSheet() { sheet?.let { root.removeView(it) }; sheet = null }
+
+    companion object { const val APPS = "app.tessera.launcher.APPS" }
 }
