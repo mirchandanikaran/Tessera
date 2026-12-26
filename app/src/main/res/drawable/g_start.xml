@@ -1,0 +1,4 @@
+<!-- Tessera's own mark: four tiles of different sizes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M3,3h11v8h-11z M15.6,3h5.4v5.4h-5.4z M3,12.6h11v8.4h-11z M15.6,10h5.4v11h-5.4z" />
+</vector>

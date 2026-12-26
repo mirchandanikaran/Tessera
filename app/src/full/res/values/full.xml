@@ -1,0 +1,5 @@
+<resources>
+    <string name="listener_name">Tessera live tiles</string>
+    <string name="keys_name">Tessera buttons</string>
+    <string name="keys_about">Lets Tessera turn the screen off when you double-tap an empty part of Start, and open recent apps when you hold its back button. It can\'t see what is on your screen.</string>
+</resources>

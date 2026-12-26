@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Tessera</string>
+    <string name="settings_name">Tessera settings</string>
+    <string name="weather_name">Weather</string>
+    <string name="people_name">People</string>
+    <string name="photos_name">Photos</string>
+    <string name="keyboard_name">Tessera keyboard</string>
+    <string name="keyboard_english">English</string>
+</resources>
