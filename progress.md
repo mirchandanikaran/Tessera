@@ -1,15 +1,18 @@
 # Tessera: progress
 
-**Last updated:** 26 December 2026, 19:37 IST. All times below are IST on the same day.
+**Last updated:** 27 December 2026, 00:47 IST. All times below are IST on 26 December unless a date is given.
 
 Tessera is a Lumia-style launcher for a OnePlus 13R (Android 17). It copies how Windows Phone looked and behaved, with its own name, icons and colours.
 
 ## Where things stand
 
-- **On the phone:** Tessera 1.4 full, installed 19:26 and again as the final build at 19:35, set as the home screen and the phone app. Google Messages is still the SMS app.
-- **New in 1.4:** a taskbar that can replace Android's buttons in every app, a Lumia-style notification shade with a control panel, 24-hour time everywhere, and a Photos tile that uses only the camera folder.
-- **Waiting for the owner:** the taskbar in other apps and the shade need "Tessera buttons" turned on in Accessibility. Until then they can't be tested on this phone. See "Turning on the taskbar and the shade".
-- **Phone and Messages (1.3):** a real incoming call rang normally with Tessera's call screen up. Answering a real call, and real texts, are still to be tried.
+- **On the phone:** Tessera 1.6 full, final build installed 22:18. It is the home screen, the phone app and, since 21:47, the SMS app.
+- **New in 1.6:** a notification shade that works on this OnePlus, because it opens as an ordinary page, and a photos tile that scrolls like a Lumia's.
+- **New in 1.5:** Word Flow (swipe typing) in English and Hinglish, and a fix so Tessera's shade can't cost the taskbar on OnePlus phones.
+- **Taskbar in every app:** on again since 21:03 and not stopped by OnePlus since, also with Tessera's shade in use from 22:07. See "OnePlus blocks the shade".
+- **Messages:** the tile opens Tessera's Lumia-style page. It shows 99 because many old texts in Android's store are unread.
+- **GitHub:** 1.3 and 1.4 pushed to `main` at 19:42. 1.5 and 1.6 followed on 27 December 2026 at 00:47 (source code in `1b065e5`).
+- **Still to try:** answering a real call, and sending and receiving real texts.
 
 ## Requests
 
@@ -32,17 +35,25 @@ Tessera is a Lumia-style launcher for a OnePlus 13R (Android 17). It copies how 
 | 17:45 | Save all progress here, with times | Done 17:46 |
 | 17:47 | Build the Lumia-style Phone and Messages apps | Built and tested on an emulator. Real calls and texts still to be tried |
 | During that work | Make the Lumia 520 firmware run on the phone | Not possible: it is a signed Windows Phone 8 image for the Lumia's own chip. Nothing from it was used |
-| During that work | Push the code to GitHub, with the APKs and this file (side chat) | Done 17:48 and 17:59, for 1.2. **1.3 has not been pushed** |
+| During that work | Push the code to GitHub, with the APKs and this file (side chat) | Done 17:48 and 17:59, for 1.2. 1.3 and 1.4 followed at 19:42 |
 | 18:16 to 18:19 | New Start button mark, tiles leaning back (side chat) | Done, included in 1.3 |
 | 18:42 | The real Windows logo on the Start button | Done on this phone at 18:45, with the picture setting. The logo is not in the app or its source code, because it is Microsoft's trademark |
-| After 18:45 | Taskbar on screen all the time, in place of Android's, and adjustable | Built in 1.4 and tested on an emulator. Needs the accessibility switch on the phone |
-| After 18:45 | Notification shade and control panel | Built in 1.4 and tested on an emulator. Needs the same switch |
+| After 18:45 | Taskbar on screen all the time, in place of Android's, and adjustable | Built in 1.4. Works on the phone (19:45 to 19:49), then switched off by OnePlus because of the shade |
+| After 18:45 | Notification shade and control panel | Built in 1.4. Works on an emulator. **Blocked by OnePlus on the phone** |
 | About 19:12 | Times in 24-hour form | Done, everywhere in Tessera |
 | About 19:14 | Save the current Start screen as JSON before testing, and say how to restore it | Done 19:15, before 1.4 touched the phone. See "Restoring the Start screen" |
 | About 19:16 | README for GitHub, code documentation, commit details | Done: `README.md`, `docs/ARCHITECTURE.md`, `CHANGELOG.md`, and a comment on every main class |
 | About 19:18 | Photos tile always from the camera folder | Done, checked on the emulator and the phone |
 | About 19:18 | Study the Start layout and prepare samples | Done: three layouts in `start-layouts/`, also in the phone's Downloads |
 | About 19:18 | Run and test 1.4 on the phone once installed | Done 19:26 to 19:35, except what needs the accessibility switch |
+| About 19:41 | Turn on "Tessera buttons" and three-button navigation, test, and push to GitHub | Pushed. Both turned on and tested; OnePlus then turned "Tessera buttons" off |
+| After 19:52 | Taskbar doesn't stay in other apps | Turned on again 21:03 with Tessera's shade off; the lasting fix is in 1.5 |
+| After 19:52 | Word Flow keyboard, with Hinglish | Done in 1.5, tested on the emulator and the phone |
+| After 19:52 | Messages still looks like Android's | Done 21:47: Tessera is the SMS app and the tile opens its own page |
+| About 21:53 | The notification shade | Done in 1.6: opens as a page, tested on the phone |
+| About 21:56 | Photos in the photos tile should scroll up, as on a Lumia | Done in 1.6, filmed on the phone |
+| About 22:10 | The shade doesn't open | Fixed 22:10: on Start most pulls were ignored |
+| About 22:12 | Make sure all the controls in the shade work; test everything | Done 22:13 to 22:22 on the phone. Five faults found and fixed |
 
 ## Timeline
 
@@ -116,6 +127,29 @@ Tessera is a Lumia-style launcher for a OnePlus 13R (Android 17). It copies how 
 | 19:30 | Three sample layouts made and loaded on the emulator |
 | 19:33 | Fix: after restoring a backup with another city, the forecast stayed on the old one |
 | 19:35 | Final 1.4 full installed; the file on the phone matches `Tessera-1.4-full.apk` |
+| 19:42 | 1.3 and 1.4 pushed to GitHub `main` (`95ed256`) and checked there |
+| 19:44 | Start screen saved again: the same 23 tiles |
+| 19:45 | "Tessera buttons" and three-button navigation turned on |
+| 19:46 to 19:49 | Taskbar tested in other apps on the phone, all passed |
+| 19:49 | Shade opened over Calculator; OnePlus reported "Unauthorised device control blocked" and turned "Tessera buttons" off. Testing stopped |
+| 21:03 | "Tessera buttons" turned on again with Tessera's shade off. The bar stayed |
+| 21:36 | Word Flow's unit tests passed; first swipes on the emulator |
+| 21:39 to 21:43 | Hinglish, other guesses, caps lock, password box, sideways and the off switch tested on the emulator |
+| 21:45 | Start screen saved as JSON: now 25 tiles |
+| 21:46 | 1.5 full installed on the phone |
+| 21:47 | Tessera made the SMS app; the Messages tile opens Tessera's threads |
+| 21:49 | Word Flow on the phone. "theek" came out as "thek" |
+| 21:50 | Fix: the usual spelling now ranks above others that make the same swipe. 38 tests passed in both versions |
+| 21:51 | Final 1.5 full installed; the file on the phone matches `Tessera-1.5-full.apk` |
+| 21:56 to 22:04 | Shade as a page and the scrolling photos tile built and tested on the emulator |
+| 22:06 | Start screen saved as JSON again (25 tiles), 1.6 full installed |
+| 22:07 | Tessera's shade turned on and opened over Calculator. OnePlus did nothing |
+| 22:08 | Found: pulls on Start mostly ignored, and white squares for app icons |
+| 22:10 | Both fixed; final 1.6 full installed and the file checked against the Mac's |
+| 22:11 to 22:12 | The owner's own pulls on Start all opened the shade |
+| 22:13 to 22:17 | Every square and slider tried on the phone. Wrong: brightness, do not disturb, sound, NFC, hotspot |
+| 22:18 | All five fixed; final 1.6 full installed |
+| 22:19 to 22:22 | Those five, the screenshot, the links and the notices tested again, all right. Settings put back, test screenshot deleted |
 
 ## What has been built
 
@@ -124,7 +158,7 @@ Tessera is a Lumia-style launcher for a OnePlus 13R (Android 17). It copies how 
 - **Pages:** weather forecast, people with favourites, photos with albums and favourites, app list with A-Z jump and search.
 - **Taskbar:** back, Start and search on Tessera's own screens. The full version can show it in every app, with a choice of buttons, order, size and colour.
 - **Lock screen:** a cover over Android's own lock, which still asks for the fingerprint or PIN.
-- **Keyboard:** flat square keys, pop-up letters, accents, symbols, emoji, spelling suggestions.
+- **Keyboard:** Word Flow swipe typing in English and Hinglish, flat square keys, pop-up letters, accents, symbols, emoji, spelling suggestions.
 - **Extras:** first-run setup, hidden apps, pull down for notifications, layout backup and restore, on-phone crash report.
 - **Phone (full version only):** history, speed dial, keypad with name suggestions, a page for each caller, blocking, call screen with mute, speaker, hold, swap and merge, text replies, missed call count on the tile.
 - **Messages (full version only):** threads, speech-bubble chats, new message, drafts, replies from the notice, resend after a failure, unread count and preview on the tile.
@@ -133,7 +167,7 @@ Tessera is a Lumia-style launcher for a OnePlus 13R (Android 17). It copies how 
 
 ## Restoring the Start screen
 
-The layout from before 1.4 is in `start-backup/tessera-start-2026-12-26-1916.json` and in the phone's Downloads as `tessera-backup.json`.
+The newest save, with 25 tiles, is `start-backup/tessera-start-2026-12-26-2206.json`, and has the same name in the phone's Downloads. The layout from before 1.4 is `start-backup/tessera-start-2026-12-26-1916.json`, in Downloads as `tessera-backup.json`.
 
 1. Open Tessera settings and scroll to **backup**.
 2. Tap **restore a backup** and pick the file.
@@ -148,6 +182,16 @@ It replaces the current tiles, folders and settings. Widgets and pictures, such 
 4. For brightness and rotation, open **notification shade** in Tessera settings and turn on **brightness and rotation**.
 
 Some banking apps won't open while any accessibility switch is on.
+
+## OnePlus blocks the shade
+
+The shade is a large window drawn over other apps by an accessibility service. Scam apps do the same, so OnePlus's fraud protection reacts: its log shows `notifyFraudFloatingWindow` as the shade opened, and the accessibility switch went off two seconds later. The taskbar, a thin strip, ran for over four minutes in eight apps without being stopped. That is a good sign, not proof that it never will be.
+
+Since 1.6 the shade can open as an ordinary page, so nothing large floats over other apps. That is how it works on this phone since 22:07, and OnePlus has not reacted. The price: Android's own shade flashes past for about 0.3 seconds, and the app underneath pauses.
+
+Tessera's shade starts switched off on OnePlus, OPPO and realme phones, and the floating way asks before it is turned on. Android's own shade opens as usual.
+
+Nothing else changed at 19:49: home app, phone app, notification access, keyboard and permissions are as before.
 
 ## Turning on Phone and Messages
 
@@ -179,6 +223,13 @@ What to know first:
 - 17:38: `AppRepo`.
 
 ## Test results
+
+**1.4 on the phone with "Tessera buttons" on, 19:45 to 19:49**
+- The bar sits exactly on the strip apps leave free in Calculator, Clock, Play Store, Maps and Files, and also showed in Settings, Chrome and Photos.
+- Back, hold Back for recent apps, Start and Search work. The keyboard sits above the bar. Sideways, the bar moves to the side.
+- "Make way for full screen" hides the bar, and it is back within half a second. An extra button, large size and accent colour worked; all put back to normal.
+- The shade opened once, from the left, and showed real notifications. OnePlus then blocked it. Nothing after that could be tested.
+- No Tessera crashes.
 
 **1.4 on the phone, 19:26 to 19:35**
 - Start, app list, weather, photos, people, phone, messages, taskbar and notification settings all open. No crashes or freezes.
@@ -241,11 +292,28 @@ What to know first:
 - OnePlus's own keyboard icons overlapped the bottom row of keys.
 - Suggestions stayed empty, because the phone's spell checker needs the whole sentence.
 
+**1.5, Word Flow**
+- Unit tests: 38 of 38 pass in each version. Made-up shaky swipes give the right word first in 94% of ordinary English, 81% when careless and 89% in Hinglish; the word is offered above the keys in 97% or more. These are simulations, not a real finger.
+- Emulator: spaces and capitals, full stop, whole-word backspace, choosing another guess, tapping after a swipe, neighbouring keys, caps lock, sideways, Word Flow off, Hinglish. No swiping in a password box. No crashes.
+- Phone, in the settings search box: "hello how are you", "yaar kya kar rahe ho", "bahut acha theek nahi saath" all right. "kal milte hain" gave "mile", a similar path; "milte" was the first other guess on the emulator.
+- Phone: installing the update kept the taskbar switch, phone app, SMS app and keyboard. In Calculator only the bar's window exists, and OnePlus logged nothing.
+
+**1.6, shade and photos tile**
+- Unit tests: 38 of 38 pass in each version.
+- Emulator, shade as a page: quick and slow pulls, right-hand side for all controls, Back, Start, Home, swiping it away, locking with it open, sideways, a typed reply, opening a message, and switching to floating and back. No crashes.
+- Phone: opened over Calculator, Settings and Start, about a dozen times. The switch stayed on and `notifyFraudFloatingWindow` never appeared. Notices, icons and all 13 squares show.
+- Phone: the photos tile filmed for 17 seconds. Each picture scrolls up, then the next comes in from below.
+- Phone, controls that work right in the panel: torch, rotation, do not disturb, sound and vibrate, screenshot, brightness (4 steps from dim to full), automatic brightness, volume.
+- Phone, controls that open Android's own switch: Wi-Fi, Bluetooth, internet, flight mode, location, battery saver, hotspot, NFC. Each opens the right page. The switches on them weren't pressed, because Wi-Fi carries the test connection.
+- Phone, notices: opening one, expanding, swiping away, all settings, more and less controls, Android's own panel.
+- Found while testing: `uiautomator dump` switches Tessera's service off for some seconds, so a pull then opens Android's shade. Don't use it while the owner is trying things.
+
 **Not checked yet**
-- The taskbar in other apps, the shade and the control panel on the phone. They need the accessibility switch.
-- Brightness on the phone. OnePlus uses its own scale, which Tessera reads but which hasn't been tried.
-- The torch. The emulator has none.
-- The internet, flight mode, location, battery saver, hotspot and NFC squares were seen but not tapped.
+- The final 1.6 over apps other than Start with a real finger, replying from the shade, "clear all" and the music buttons on the phone, and whether OnePlus leaves it alone for days.
+- What the moving photos tile costs in battery. It rests while Start is out of sight.
+- Word Flow with a real finger, and in email and web address boxes, where it should be off.
+- 1.5 and 1.6 standard on any phone. They build and pass their unit tests.
+- On the phone: the bar on the lock screen.
 - Answering a real call and sending real texts on the phone, including sound, Bluetooth, the screen turning off at the ear, and choosing between two SIMs.
 - What a busy or failed call says on the call screen. The emulator couldn't make one.
 - Voicemail and special codes such as `*#06#`.
@@ -264,9 +332,13 @@ Not proven. It was not on the phone and left no crash record, which fits the ins
 | File | Built | Notes |
 |---|---|---|
 | `Tessera-1.0.apk` | 12:42 | First version |
-| `Tessera-1.4-full.apk` | 19:34 | Newest full. On the phone |
-| `Tessera-1.4.apk` | 19:34 | Newest standard |
-| `start-backup/` | 19:15 | The Start screen from before 1.4 |
+| `Tessera-1.6-full.apk` | 22:18 | Newest full. On the phone |
+| `Tessera-1.6.apk` | 22:23 | Newest standard |
+| `Tessera-1.5-full.apk` | 21:50 | Full |
+| `Tessera-1.5.apk` | 21:50 | Standard |
+| `Tessera-1.4-full.apk` | 19:34 | Full |
+| `Tessera-1.4.apk` | 19:34 | Standard |
+| `start-backup/` | 19:15 to 22:06 | Four saves of the Start screen |
 | `start-layouts/` | 19:30 | Three sample layouts with pictures, and `compare.png` |
 | `Tessera-1.3-full.apk` | 18:30 | Full |
 | `Tessera-1.3.apk` | 18:30 | Standard |
@@ -274,17 +346,19 @@ Not proven. It was not on the phone and left no crash record, which fits the ins
 | `Tessera-1.2-full.apk` | 17:38 | Full |
 | `Tessera-1.1.apk` | 13:34 | Standard. **Older than the keyboard fixes** |
 | `Tessera-1.1-full.apk` | 13:34 | Full. **Older than the keyboard fixes** |
-| `tessera-launcher/app/build/outputs/apk/standard/release/app-standard-release.apk` | 19:34 | Same as `Tessera-1.4.apk` |
-| `tessera-launcher/app/build/outputs/apk/full/release/app-full-release.apk` | 19:34 | Same as `Tessera-1.4-full.apk` |
+| `tessera-launcher/app/build/outputs/apk/standard/release/app-standard-release.apk` | 22:23 | Same as `Tessera-1.6.apk` |
+| `tessera-launcher/app/build/outputs/apk/full/release/app-full-release.apk` | 22:23 | Same as `Tessera-1.6-full.apk` |
 | `start-logo/windows-start-white.png` | 18:44 | Windows logo, white on clear, 1024 px. In use on the phone, copy in its Pictures folder |
 | `start-logo/windows-start-blue.png` | 18:44 | Same logo in its original blue |
 | `start-logo/windows-logo-2012.svg` | 18:43 | The original drawing, as downloaded |
-| `tessera-launcher/` | | Source code, 37 Kotlin files. On GitHub up to 1.2; 1.3 and 1.4 are committed on this Mac |
+| `tessera-launcher/` | | Source code, 38 Kotlin files. On GitHub up to 1.6 |
 | `tessera-launcher/tessera-release.jks` and `keystore.properties` | | Signing key and its password. **Keep both private and safe:** without them, updates can't install over the current app |
 
 ## Phone settings after testing
 
-- Keyboard switched back to Gboard. The Tessera keyboard is still turned on and can be chosen at any time.
+- Keyboard set to Tessera's at 21:49. It was Gboard before. To swap, hold the space bar, or tap **Tessera keyboard** in Tessera settings.
+- Hinglish words turned on at 21:49. Tessera's notification shade turned on at 22:07.
+- SMS app changed from Google Messages to Tessera at 21:47.
 - Tessera lock screen left on, as it was before the test.
 - The Start layout was restored from a backup at 17:40, with all 20 tiles in their original places.
 - The test backup and test picture were deleted from the phone.
@@ -293,14 +367,13 @@ Not proven. It was not on the phone and left no crash record, which fits the ins
 
 ## Next steps
 
-1. Turn on "Tessera buttons", then test the taskbar, shade and brightness on the phone.
-2. Answer a real call in Tessera. For texts, choose it as the SMS app and send one.
-3. Push 1.3 and 1.4 to GitHub.
+1. Send a text and get one back in Tessera, and answer a real call.
+2. Perhaps add "mark all as read" to Messages, so the tile's count means something.
 
 ## Known limits
 
 - Opening a photo asks which gallery app to use until one is set as the default. Android shows that, not Tessera.
-- The keyboard has no autocorrect or swipe typing.
+- The keyboard has no autocorrect. Word Flow doesn't learn new words or predict the next one.
 - Android's own PIN and fingerprint screen can't be replaced.
 - Inside other apps, the phone's normal buttons or gestures still apply until "Tessera buttons" is turned on.
 - On the lock screen and in full-screen apps, a swipe from the top opens Android's shade.
