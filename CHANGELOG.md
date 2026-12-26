@@ -2,6 +2,30 @@
 
 All versions were built on 26 December 2026. Tests and timings are in [`progress.md`](progress.md).
 
+## 1.6
+
+**Added**
+- "Open as a page" for the notification shade: an ordinary full-screen page instead of a window floating over other apps. It is the usual way on OnePlus, OPPO and realme phones, where the floating window makes the phone turn the taskbar off.
+
+**Changed**
+- The photos tile moves like the one on a Lumia. Each picture scrolls slowly from top to bottom, then the next rises in from below. Before, it slid to the next picture now and then and stood still in between.
+- App icons in the shade keep their colours on phones that use full-colour notice icons. They were blank white squares.
+- The brightness slider covers the whole range on OnePlus. It reached full brightness less than halfway along.
+- Do not disturb can be switched off from the panel however it was switched on.
+- The sound square shows the real setting during do not disturb, and no longer ends it.
+- NFC opens Android's small pop-up switch, and hotspot opens its own page.
+
+## 1.5
+
+**Added**
+- Word Flow: slide from letter to letter to write a word. Spaces and capitals are added, other guesses appear above the keys, and backspace removes the whole word just written.
+- Hinglish words in Word Flow and in suggestions. On from the start on phones set to India.
+- Suggestions now also finish the word being typed.
+
+**Changed**
+- On OnePlus, OPPO and realme phones Tessera's notification shade starts switched off and warns before it is turned on, because opening it makes the phone turn the taskbar off. While it is off its window doesn't exist at all.
+- The taskbar page explains why the bar may have vanished.
+
 ## 1.4
 
 **Added, full version only**
@@ -52,4 +76,7 @@ All versions were built on 26 December 2026. Tests and timings are in [`progress
 | `783f980` | APKs for 1.0 to 1.2, and the progress log |
 | `4ece267` | Source code for 1.3 and 1.4 together. 1.3 was never committed on its own |
 | `02d6808` | APKs for 1.3 and 1.4, and the updated progress log |
-| The commit after that | README, code guide and this changelog |
+| `95ed256` | README, code guide and this changelog |
+| `1b065e5` | Source code for 1.5 and 1.6 together. 1.5 was never committed on its own |
+| `bf35870` | APKs for 1.5 and 1.6, and the updated progress log |
+| The commit after that | README, code guide and changelog for 1.5 and 1.6 |

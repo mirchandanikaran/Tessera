@@ -8,7 +8,7 @@ A home screen for Android phones that looks and moves like Windows Phone on a Lu
 
 *Pictures are from an emulator. The people and messages in them are made up.*
 
-**Current version:** 1.4 · **Needs:** Android 12 or newer · **Written in:** Kotlin, with plain Android views
+**Current version:** 1.6 · **Needs:** Android 12 or newer · **Written in:** Kotlin, with plain Android views
 
 ## What it does
 
@@ -17,7 +17,7 @@ A home screen for Android phones that looks and moves like Windows Phone on a Lu
 - **App list:** A to Z with a jump grid, search, hidden apps and cloned apps.
 - **Pages of its own:** weather, people, photos, settings.
 - **Lock screen:** a Lumia-style cover. Android's own fingerprint or PIN check still follows.
-- **Keyboard:** square keys, suggestions, symbols and emoji.
+- **Keyboard with Word Flow:** slide from letter to letter to write a word, in English and Hinglish. Square keys, suggestions, symbols and emoji.
 - **Backup:** the whole layout and its settings in one JSON file.
 
 Only in the full version:
@@ -32,7 +32,7 @@ Times are always shown in 24-hour form.
 
 The builds are in [`apk/`](apk). Both use the same app id and signing key, so either one installs over the other and keeps your layout.
 
-| | Standard (`Tessera-1.4.apk`) | Full (`Tessera-1.4-full.apk`) |
+| | Standard (`Tessera-1.6.apk`) | Full (`Tessera-1.6-full.apk`) |
 |---|---|---|
 | Start, app list, lock screen, keyboard, weather | Yes | Yes |
 | Taskbar in every app, notification shade | No | Yes |
@@ -65,9 +65,11 @@ In Tessera settings, scroll to **backup**. **Save a backup** writes a JSON file,
 
 ## Limits
 
+- **OnePlus phones can block the notification shade.** On a OnePlus 13R with Android 17, the phone's fraud protection turned "Tessera buttons" off seconds after the shade opened over another app, which stops the taskbar in other apps too. So on OnePlus, OPPO and realme phones Tessera's shade starts switched off. If you turn it on there, it opens as an ordinary page with nothing floating over the app: Android's own shade shows for a moment first, and the app underneath pauses. On the same OnePlus 13R that has worked so far, with the taskbar left alone.
 - Android always takes a swipe from the very top of the screen for itself. Tessera opens its own shade and closes Android's behind it. On the lock screen and in full-screen apps you get Android's.
 - Android doesn't let apps switch Wi-Fi, Bluetooth, mobile data, flight mode, location, hotspot, NFC or battery saver. Those squares show whether each is on and open Android's own switch.
 - Some banking apps refuse to open while any accessibility service is on.
+- Word Flow knows about 60,000 English words and 1,700 Hinglish ones. It doesn't learn new words or predict the next one, and it is off in password, email and web address boxes.
 - Messages handles plain SMS. Picture messages show a notice instead, and RCS chats stay in Google Messages.
 - Emergency calls use the phone's built-in call screen.
 

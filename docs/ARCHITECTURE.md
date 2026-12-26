@@ -82,6 +82,7 @@ settings pages ────► Prefs (settings) ─┘                KeyService
 | `PageActivity.kt`, `PivotActivity.kt`, `Menus.kt` | The three page shapes, and `Stamp` for times and dates |
 | `SettingsActivity.kt`, `SetupActivity.kt` | Settings and the first run |
 | `Keyboard.kt`, `Typing.kt` | The keyboard, and its rules without Android |
+| `Flow.kt` | `Lexicon`, the word lists, and `Flow`, which turns a swipe into a word |
 | `TesseraApp.kt` | Start-up, and the crash notes a user can choose to copy |
 
 ## Decisions worth knowing
@@ -92,7 +93,7 @@ settings pages ────► Prefs (settings) ─┘                KeyService
 
 - In three-button mode the bar takes the exact size of Android's bar, so apps already leave room for it. In gesture mode it is 48dp high and covers the bottom of the app.
 - It hides on the lock screen, so the emergency button and PIN pad stay reachable.
-- The windows are stacked on purpose: bar in front, then the keyboard, then the shade. The shade's window is added first and kept, empty and hidden, so the keyboard can appear above it when replying.
+- The windows are stacked on purpose: bar in front, then the keyboard, then the shade. While the shade is in use its window is added first and kept, empty and hidden, so the keyboard can appear above it when replying.
 
 ### The notification shade
 
@@ -100,11 +101,35 @@ A thin unseen strip over the status bar catches the pull. After about 24dp Andro
 
 The strip is removed while an app is full screen, so it never swallows a game's touches. `KeyService.place()` checks for that twice a second, and only while the shade or "make way for full screen" is on.
 
+### Phones that block the shade
+
+OnePlus, OPPO and realme phones watch for accessibility services that draw a large window over another app. The log line is `notifyFraudFloatingWindow`; two seconds later the service is off. The thin bar hasn't set it off. `Taskbar.guarded` names those makers. There the shade is off by default, and when it is turned on `Prefs.shadePage` makes it open in `PullActivity`, an ordinary translucent page. `Shade` draws the same sheet in both places. `KeyService.layer()` keeps the floating window from existing unless it is the one in use.
+
+A page has costs. It comes up behind Android's shade, so `Shade.takeOver()` puts that away every tenth of a second until the page has the focus, and Android's is seen for about 0.3 seconds. It also can't follow the finger, so it opens after 24dp of pull, or sooner if Android takes the swipe away. Over Start on OnePlus, Android never does. And it pauses the app underneath.
+
+### Word Flow
+
+`KeysView` treats a touch that strays more than 0.85 of a key's width from a letter as a swipe. `Flow.read` then compares it with every word that starts and ends near the same keys:
+
+1. Both paths are cut into 40 evenly spaced points, and the mean squared gap between them is taken.
+2. The finger's nearest pass to each of the word's keys, in order, is taken as well.
+3. Common words get a head start, and a path much longer or shorter than the word's loses a little.
+
+The weights came from thousands of simulated swipes with shaky keys and rounded corners; `FlowTest` repeats them and fails if accuracy drops. Real fingers may do better or worse.
+
+`assets/words.txt` comes from the English list in Android's open-source keyboard, and `assets/hinglish.txt` from [`tools/hinglish.txt`](../tools/hinglish.txt), written for Tessera. To change either, edit and run [`tools/make_words.py`](../tools/make_words.py). See [`NOTICE`](../NOTICE).
+
 ### Brightness
 
-Most phones store brightness from 0 to 255. OnePlus uses a longer scale and states it in system properties, which `Controls` reads, falling back to 255.
+`Controls` counts from 4 to 255, as every app does. OnePlus counts to 4095 inside and converts what apps read and write by itself, so don't use the longer scale it states in system properties.
+
+### Do not disturb and sound
+
+Android lets an app end only the do not disturb it began. Setting the ringer to what it already is ends it whoever began it, so `Controls.tap` does that as well. For the same reason, changing the ringer has to switch do not disturb back on afterwards. During do not disturb Android reports the ringer as silent; the real value is in `Settings.Global.MODE_RINGER`.
 
 ### The photos tile
+
+`TileView.roll()` moves it: 0.8 seconds for a picture to come in from below, then 6 seconds to scroll from its top to its bottom. It has its own animator, so it doesn't take turns with the other tiles, and it pauses while Start is out of sight. Microsoft never published the original's timing; these were chosen by eye.
 
 It uses only pictures under `DCIM/Camera/`, whichever way the "favourites only" setting is. The photos page still shows every album.
 
@@ -120,6 +145,6 @@ If `CallService` ever fails, Android falls back to the phone's own call screen, 
 
 ## Tests
 
-Unit tests in [`app/src/test`](../app/src/test/java/app/tessera/launcher) cover the parts without Android: grid rules, typing, phone numbers, taskbar buttons, control squares, brightness and times. Everything else is tested by hand on an emulator and a phone, and recorded in [`progress.md`](../progress.md).
+Unit tests in [`app/src/test`](../app/src/test/java/app/tessera/launcher) cover the parts without Android: grid rules, typing, Word Flow, phone numbers, taskbar buttons, control squares, brightness and times. Everything else is tested by hand on an emulator and a phone, and recorded in [`progress.md`](../progress.md).
 
 One trap when testing: `uiautomator dump` switches off other accessibility services while it runs, which makes the bar and shade vanish. Use screenshots for those.
